@@ -10,7 +10,7 @@
 #include <atomic>
 #include <cstdint>
 
-#define DV_VERSION "0.1.0"
+#define DV_VERSION "0.1.1"
 
 namespace dv {
 
@@ -26,6 +26,7 @@ enum View : int { VIEW_GAME = 0, VIEW_FIRST = 1 };
 
 // Every setting is a small number, described once in kFields (main.cpp).
 struct Settings {
+    std::atomic<int> enabled;                                                       // off: the game is left as it is
     std::atomic<int> lookCar, lookBike, lookFast, lookBack, lookFrom;               // the camera turns into corners
     std::atomic<int> lookStill, lookSmooth;                                         // ... not for small corrections, calmly
     std::atomic<int> fovCarFirst, fovCarThird, fovFootFirst, fovFootThird;          // degrees added to the game's

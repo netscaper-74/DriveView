@@ -236,14 +236,15 @@ void scriptMain(const Host& host, uint8_t* image) {
         host.wait(0);
         const DWORD now = GetTickCount();
         const Drive d = look(now);
-        g_live.write(d);
-        dimSun(d.live && d.vehicle && d.first ? (int)g_settings.sunGlass : 100, now);
+        const bool on = g_settings.enabled;
+        g_live.write(on ? d : Drive{});  // off: the view goes back to the game's, as in a pause
+        dimSun(on && d.live && d.vehicle && d.first ? (int)g_settings.sunGlass : 100, now);
         if (!d.live) continue;
         const Settings& s = g_settings;
-        const bool first = (d.vehicle ? (d.bike ? s.viewBike : s.viewCar) : s.viewFoot) == VIEW_FIRST;
+        const bool first = on && (d.vehicle ? (d.bike ? s.viewBike : s.viewCar) : s.viewFoot) == VIEW_FIRST;
         if (first != wantedFirst) { wantedFirst = first; changed = now; }
         if (now - changed >= 250) keepView(first, now);  // getting in or out settles first
-        report(d, now);
+        if (on) report(d, now);
     }
     dimSun(100, GetTickCount());
     if (g_view.busy()) keepView(false, GetTickCount());

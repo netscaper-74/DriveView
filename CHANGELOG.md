@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.1
+
+- One On/Off switch for the whole mod, first line of the menu. Off gives back the game's own view, field of view and reflections at once, and keeps your settings
+- **Off when you install it**: press F6 and set DriveView to On. If you already had 0.1.0, it stays on
+- Default settings no longer touches that switch
+
 ## 0.1.0
 
 First version.

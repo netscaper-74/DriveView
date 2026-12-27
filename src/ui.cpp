@@ -56,7 +56,7 @@ static void triangle(Graphics& g, const Color& c, float x, float y, float s, int
 HBITMAP drawMenu(const MenuView& v, float scale, SIZE& size) {
     const int kVisible = 9;
     const float W = 600, rowH = 32, top = 58, gap = 14, M = 20;
-    const float listEnd = top + kVisible * rowH + gap;
+    const float listEnd = top + kVisible * rowH + 2 * gap;
     const float H = listEnd + 76;
     size = {(LONG)(W * scale + 0.5f), (LONG)(H * scale + 0.5f)};
 

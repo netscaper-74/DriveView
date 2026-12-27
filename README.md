@@ -8,7 +8,9 @@ A small plugin for GTA VI on PC. In first person, the view turns a little to the
 
 **[Download](https://github.com/netscaper-74/DriveView/releases/latest)** · [Français](README.fr.md)
 
-> First version (0.1.0). See [what has been tested](#what-has-been-tested) before you install it.
+> Early version (0.1.1). See [what has been tested](#what-has-been-tested) before you install it.
+
+> **It is off when you install it**, and the game stays as it is. Press **F6** in the game and set **DriveView** to **On**.
 
 ## What it does
 
@@ -20,7 +22,8 @@ A small plugin for GTA VI on PC. In first person, the view turns a little to the
 - **Braking and motorcycles.** Under hard braking the view closes in and dips a little, as if you were thrown forward. On a motorcycle the horizon can stay level. All of it can be switched off.
 - **Sun reflections (experimental).** Lower them in first person at the wheel to see the road better against the sun. It acts on every reflection, not only the windscreen. Off by default, and needs VISE.
 - **Car.** Automatic indicators, brake lights when stopped and radio volume, on or off without leaving the game. These are [LoronsoDev's mods](#car).
-- **Off, Light, Normal, Strong**, or your own settings.
+- **One switch for everything.** Off gives you the game's own view, field of view and reflections at once, and keeps your settings. The three mods of the Car page have their own.
+- **Light, Normal, Strong**, or your own settings.
 
 ## Requirements
 
@@ -49,6 +52,8 @@ Close the game first.
 | Open or close the menu | **F6** | hold **L1 + R1**, then **D-pad up** (LB + RB on Xbox) |
 | Move, change | Arrows | D-pad or left stick |
 | Select / back | Enter / Esc | A or Cross / B or Circle |
+
+The first line, **DriveView**, switches the mod on and off. While it is off, the lines that do nothing are grey; you can still set them.
 
 While the menu is open, nothing you press reaches the game. The key, the size and the language are in **Menu options**.
 
@@ -98,11 +103,12 @@ Delete `DriveView.asi` and the `DriveView` folder beside it.
 
 ## Troubleshooting
 
+- **The menu opens but nothing changes in the game.** The mod is off to begin with: set **DriveView**, the first line, to **On**.
 - **F6 does nothing.** Look at `DriveView.log`. No file: the plugin is not loaded, check the folder. If another tool uses F6, change the key in Menu options.
 - **The menu says "Camera not available" or "Game version not supported".** The game is not the version the mod knows. Nothing is changed in that case.
 - **The view turns too much or too little.** Driving camera > Light or Strong, or Looking into corners for each value.
 - **It makes you feel sick.** Raise Smoothness and Dead zone, and switch off the head movement and the narrower view when braking.
-- **Something looks wrong.** Driving camera > Off, then open an issue with `DriveView.log`.
+- **Something looks wrong.** Set **DriveView** to **Off**, then open an issue with `DriveView.log`.
 
 ## Antivirus warnings
 

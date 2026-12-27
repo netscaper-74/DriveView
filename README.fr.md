@@ -8,7 +8,9 @@ Un petit plugin pour GTA VI sur PC. En première personne, la vue tourne un peu 
 
 **[Télécharger](https://github.com/netscaper-74/DriveView/releases/latest)** · [English](README.md)
 
-> Première version (0.1.0). Regarde [ce qui a été testé](#ce-qui-a-été-testé) avant de l'installer.
+> Version de début (0.1.1). Regarde [ce qui a été testé](#ce-qui-a-été-testé) avant de l'installer.
+
+> **Il est désactivé quand tu l'installes**, et le jeu reste comme il est. Appuie sur **F6** en jeu et mets **DriveView** sur **Activé**.
 
 ## Ce que ça fait
 
@@ -20,7 +22,8 @@ Un petit plugin pour GTA VI sur PC. En première personne, la vue tourne un peu 
 - **Freinage et moto.** Quand tu freines fort, la vue se resserre et plonge un peu, comme si tu partais en avant. À moto, l'horizon peut rester droit. Tout se coupe.
 - **Reflets du soleil (expérimental).** Baisse-les en première personne au volant pour mieux voir la route face au soleil. Ça agit sur tous les reflets, pas seulement sur le pare-brise. Désactivé au départ, et il faut VISE.
 - **Voiture.** Clignotants automatiques, feux stop à l'arrêt et volume de la radio, activés ou coupés sans quitter le jeu. Ce sont les [mods de LoronsoDev](#voiture).
-- **Désactivé, Léger, Normal, Fort**, ou tes propres réglages.
+- **Un seul interrupteur pour tout.** Désactivé, tu retrouves aussitôt la vue, le champ de vision et les reflets du jeu, et tes réglages sont gardés. Les trois mods de la page Voiture ont le leur.
+- **Léger, Normal, Fort**, ou tes propres réglages.
 
 ## Il te faut
 
@@ -49,6 +52,8 @@ Ferme d'abord le jeu.
 | Ouvrir ou fermer le menu | **F6** | maintenir **L1 + R1**, puis **flèche du haut** (LB + RB sur Xbox) |
 | Bouger, changer | Flèches | Croix directionnelle ou stick gauche |
 | Choisir / retour | Entrée / Échap | A ou Croix / B ou Rond |
+
+La première ligne, **DriveView**, active et coupe le mod. Quand il est coupé, les lignes sans effet sont grises ; tu peux quand même les régler.
 
 Tant que le menu est ouvert, rien de ce que tu presses n'arrive au jeu. La touche, la taille et la langue sont dans **Options du menu**.
 
@@ -98,11 +103,12 @@ Supprime `DriveView.asi` et le dossier `DriveView` à côté.
 
 ## En cas de problème
 
+- **Le menu s'ouvre mais rien ne change en jeu.** Le mod est désactivé au départ : mets **DriveView**, la première ligne, sur **Activé**.
 - **F6 ne fait rien.** Regarde `DriveView.log`. Pas de fichier : le plugin n'est pas chargé, vérifie le dossier. Si un autre outil utilise F6, change la touche dans Options du menu.
 - **Le menu dit « Caméra indisponible » ou « Version du jeu non prise en charge ».** Le jeu n'est pas la version que le mod connaît. Dans ce cas, rien n'est changé.
 - **La vue tourne trop ou pas assez.** Caméra de conduite > Léger ou Fort, ou Regard dans les virages pour chaque valeur.
 - **Ça donne mal au cœur.** Monte Douceur et Zone morte, et coupe le mouvement de tête et la vue plus serrée au freinage.
-- **Quelque chose cloche.** Caméra de conduite > Désactivé, puis ouvre une Issue avec `DriveView.log`.
+- **Quelque chose cloche.** Mets **DriveView** sur **Désactivé**, puis ouvre une Issue avec `DriveView.log`.
 
 ## Alerte antivirus
 

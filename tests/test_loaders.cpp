@@ -1,5 +1,5 @@
 // The finished .asi, started the way each launcher does it, in a pretend game.
-//   test_loaders vise|vicehook <folder with DriveView.asi> <game_scarlett_master.exe>
+//   test_loaders vise|vicehook|off <folder with DriveView.asi> <game_scarlett_master.exe>
 //
 // The pretend game is the player's own copy, laid out in memory as Windows would but never run, except for the few
 // instructions around the call the mod changes. Its answers (where the car is, how it steers) come from here.
@@ -191,13 +191,14 @@ static DWORD WINAPI scriptThread(void* f) { ((void (*)(void*))f)(nullptr); retur
 int wmain(int argc, wchar_t** argv) {
     if (argc < 4) return 2;
     setvbuf(stdout, nullptr, _IONBF, 0);
-    const bool vise = !wcscmp(argv[1], L"vise");
+    const bool off = !wcscmp(argv[1], L"off"), vise = off || !wcscmp(argv[1], L"vise");  // off: as it is installed
     const std::wstring dir = argv[2];
     if (!layOut(argv[3])) return 1;
     g_enter = makeEnter();
 
     CreateDirectoryW((dir + L"\\DriveView").c_str(), nullptr);
     const std::wstring ini = dir + L"\\DriveView\\DriveView.ini";
+    if (!off) WritePrivateProfileStringW(L"DriveView", L"Enabled", L"1", ini.c_str());
     WritePrivateProfileStringW(L"DriveView", L"ViewCar", L"1", ini.c_str());
     WritePrivateProfileStringW(L"DriveView", L"FovCarFirst", L"5", ini.c_str());
 
@@ -249,6 +250,18 @@ int wmain(int argc, wchar_t** argv) {
     CHECK(std::fabs(g_turnedLeft) < 0.01f && std::fabs(g_fov - 43 - extra) < 0.01f && wanted == -1);
 
     CHECK(!sunHeld());
+
+    if (off) {  // the same drive as below, and nothing of it is the mod's
+        w.inside = w.first = true; now = 2;
+        w.speed = 80; w.turning = 25; w.steer = -0.6f;
+        drive(2.f);
+        CHECK(g_turnedLeft == 0 && g_fov == 43 && wanted == -1 && !sunHeld());
+        w.speed = 20;
+        drive(0.5f);
+        CHECK(g_fov == 43 && wanted == -1);
+        printf("off: %d checks, %d failed\n", g_all, g_bad);
+        TerminateProcess(GetCurrentProcess(), g_bad != 0);
+    }
 
     // Into the car: first person is asked for, the game goes there.
     w.inside = true;

@@ -104,14 +104,20 @@ static void build() {
     g_items.clear();
     switch (g_page) {
         case P_MAIN: {
+            const bool off = !s.enabled;  // what does nothing then is greyed, and can still be set
+            addChoice(T_POWER, T_POWER_H, s.enabled, {T_OFF, T_ON});
             Item& style = add(I_STYLE, T_STYLE, T_STYLE_H);
+            style.row.gap = true;
+            style.row.dim = off;
             const int now = currentStyle();
             style.row.value = tr(now < 0 ? T_CUSTOM : kStyles[now].name);
             style.row.arrows = true;
             addPage(P_CORNERS, T_CORNERS, T_CORNERS_H);
-            g_items.back().row.gap = true;
+            g_items.back().row.dim = off;
             addPage(P_FOV, T_FOV, T_FOV_H);
+            g_items.back().row.dim = off;
             addPage(P_VIEW, T_VIEW, T_VIEW_H);
+            g_items.back().row.dim = off;
             addPage(P_MODS, T_MODS, T_MODS_H);
             addPage(P_OPTIONS, T_OPTIONS, T_OPTIONS_H);
             Item& reset = add(I_RESET, T_RESET, T_RESET_H);
@@ -172,7 +178,7 @@ static MenuView currentView() {
     MenuView v;
     v.title = g_page == P_MAIN ? L"DriveView" : tr(titles[g_page]);
     const int state = g_gameState;
-    v.right = tr(state == GAME_WAITING ? T_WAITING : state == GAME_OTHER_BUILD ? T_OTHER_BUILD : g_cameraHooked ? T_READY : T_NO_CAMERA);
+    v.right = tr(state == GAME_WAITING ? T_WAITING : state == GAME_OTHER_BUILD ? T_OTHER_BUILD : !g_cameraHooked ? T_NO_CAMERA : g_settings.enabled ? T_READY : T_OFF);
     v.row = g_rows[g_page];
     for (auto& i : g_items) v.rows.push_back(i.row);
     v.help = tr(g_note ? g_note : g_items[(size_t)v.row].help);
@@ -248,6 +254,7 @@ static void change(const Item& i, int dir, bool wrap) {
         if (v > i.max) v = wrap ? i.min : i.max;
         if (v < i.min) v = wrap ? i.max : i.min;
         *i.value = v;
+        if (i.value == &g_settings.enabled) logLine("menu: DriveView %s", v ? "on" : "off");
     } else return;
     saveSettings();
 }

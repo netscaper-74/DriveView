@@ -60,7 +60,7 @@ if ($Test) {
     Invoke-Tool $cxx ($flags + @("$root\tests\test_loaders.cpp", '-municode', '-static', '-o', "$out\test_loaders.exe", '-luser32'))
     Invoke-Tool $cxx ($flags + @('-shared', "$root\tests\fake_vicehook.cpp", '-static', '-o', "$out\ViceHook.dll"))
     if (-not $Game) { Write-Host 'the pretend game was not run: -Game says where your copy of the game file is' }
-    else { foreach ($mode in 'vise', 'vicehook') {
+    else { foreach ($mode in 'vise', 'vicehook', 'off') {
         $d = Join-Path $out "run-$mode"
         if (Test-Path $d) { Remove-Item $d -Recurse -Force }
         New-Item -ItemType Directory -Force $d | Out-Null

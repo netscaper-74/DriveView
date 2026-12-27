@@ -14,6 +14,7 @@ namespace dv {
 
 // Name in the settings file, where it lives, lowest, highest, default.
 const Field kFields[] = {
+    {L"Enabled", &Settings::enabled, 0, 1, 0},
     {L"LookCar", &Settings::lookCar, 0, 30, 12},
     {L"LookBike", &Settings::lookBike, 0, 30, 8},
     {L"LookFast", &Settings::lookFast, 1, 10, 5},
@@ -81,6 +82,9 @@ void loadSettings() {
         const int v = (int)GetPrivateProfileIntW(L"DriveView", f.key, f.fallback, g_ini);
         g_settings.*f.value = v >= f.min && v <= f.max ? v : f.fallback;
     }
+    // 0.1.0 had no switch and was always on: whoever used it keeps it on.
+    const auto written = [](const wchar_t* key) { return (int)GetPrivateProfileIntW(L"DriveView", key, -1, g_ini) != -1; };
+    if (!written(L"Enabled") && written(L"LookCar")) g_settings.enabled = 1;
 }
 void saveSettings() {
     CreateDirectoryW(g_folder, nullptr);
@@ -91,7 +95,9 @@ void saveSettings() {
     }
 }
 void resetSettings() {
+    const int on = g_settings.enabled;  // not a setting to lose: the menu is open to change how it feels
     for (auto& f : kFields) g_settings.*f.value = f.fallback;
+    g_settings.enabled = on;
     logLine("settings: back to default");
     saveSettings();
 }
