@@ -28,8 +28,10 @@ static Native
     nSwitch{0xAD6886E212DF34E0, "IS_PLAYER_SWITCH_IN_PROGRESS"}, nCutscene{0x5729033625EDA6F2, "_IS_CUTSCENE_PLAYING"},
     nCamera{0xB7CB1BED799F158E, "IS_GAMEPLAY_CAM_RENDERING"}, nFirst{0xE391F2AC5DB3E2CB, "IS_FIRST_PERSON_CAMERA_ACTIVE"},
     nBehind{0x02FB2A5D701F2DB0, "IS_GAMEPLAY_CAM_LOOKING_BEHIND"}, nAim{0x46F61F889670BA90, "IS_AIM_CAM_ACTIVE"},
-    nGlance{0xFB7667553B540AC9, "GET_GAMEPLAY_CAM_RELATIVE_HEADING"};
-constexpr uint32_t kSteering = 0x74D5E091;
+    nGlance{0xFB7667553B540AC9, "GET_GAMEPLAY_CAM_RELATIVE_HEADING"},
+    nPart{0x3893EDB145357016, "GET_ENTITY_BONE_INDEX_BY_NAME"}, nPartAt{0xCB97E35A7D305AF1, "GET_WORLD_POSITION_OF_ENTITY_BONE"},
+    nCameraAt{0xF467A691A6ACDFDF, "GET_GAMEPLAY_CAM_COORD"}, nFrom{0xD3651963B68394E5, "GET_OFFSET_FROM_ENTITY_GIVEN_WORLD_COORDS"};
+constexpr uint32_t kSteering = 0x74D5E091, kSteeringWheel = 0x4EFA9C74;  // the game's hashes of "steering" and "steeringwheel"
 constexpr int kMotorcycle = 8, kBicycle = 13;
 
 struct Entity {  // 16 bytes in this game
@@ -131,6 +133,50 @@ static void dimSun(int percent, DWORD now) {
     if (!said) { said = true; logLine("sun in reflections: the game's %.2f and %.2f, now at %d %%", game[0], game[1], percent); }
 }
 
+// ---------------------------------------------------------------- the steering wheel
+
+// How far it is to the right of the camera, in metres, 0 as long as it is not known. Both places are asked at the same
+// moment and seen from the car, so its speed and the slope of the road do not count.
+static float wheelAside(const Entity& vehicle, const Drive& d, DWORD now) {
+    static Entity last;
+    static WheelGauge gauge;
+    static int part = -1, lines = 0;
+    static bool asked = false, said = false;
+    static DWORD at = 0;
+    uint64_t r[4];
+    if (!(vehicle == last)) { last = vehicle; gauge.forget(); asked = said = false; }
+    if (!asked) {
+        const uint64_t args[3] = {vehicle.a, vehicle.b, kSteeringWheel};
+        if (!call(nPart, args, 3, r)) return 0;
+        asked = true;
+        part = (int32_t)r[0];
+        if (part < 0 && lines < 30) { lines++; logLine("wheel: this vehicle does not say where it is"); }
+    }
+    if (part < 0) return 0;
+    // Only with the head at rest: straight on, eyes on the road.
+    const DWORD since = now - at;
+    if (since < 50) return gauge.known() ? gauge.at : 0;
+    at = now;
+    if (!d.busy && std::fabs(d.glance) < 6 && std::fabs(d.turning) < 5 && std::fabs(d.pushing) < 5) {
+        float seen[2][3];  // the wheel, the camera
+        for (int i = 0; i < 2; i++) {
+            const uint64_t which[3] = {vehicle.a, vehicle.b, (uint64_t)(uint32_t)part};
+            if (!(i ? call(nCameraAt, nullptr, 0, r) : call(nPartAt, which, 3, r))) return gauge.known() ? gauge.at : 0;
+            const uint64_t from[4] = {vehicle.a, vehicle.b, r[0], r[1]};
+            if (!call(nFrom, from, 4, r)) return gauge.known() ? gauge.at : 0;
+            memcpy(seen[i], r, sizeof(seen[i]));
+        }
+        const float right = seen[0][0] - seen[1][0], ahead = seen[0][1] - seen[1][1], up = seen[0][2] - seen[1][2];
+        gauge.step(right, ahead, (since < 100 ? since : 100) / 1000.f);
+        const bool odd = !WheelGauge::likely(right, ahead);
+        if (!said && lines < 30 && (gauge.known() || odd)) {
+            said = true; lines++;
+            logLine("wheel: %+.1f cm to the right of the camera, %.1f ahead, %+.1f up%s", right * 100, ahead * 100, up * 100, odd ? ", not believed" : "");
+        }
+    }
+    return gauge.known() ? gauge.at : 0;
+}
+
 // ---------------------------------------------------------------- every frame
 
 static Drive look(DWORD now) {
@@ -169,6 +215,7 @@ static Drive look(DWORD now) {
 
     float f[3], v[3];
     if (!vec(nForward, vehicle, 0, f) || !vec(nVelocity, vehicle, 1, v)) return d;
+    memcpy(d.ahead, f, sizeof(d.ahead));
     d.speed = dot3(f, v) * 3.6f;
     const float heading = std::atan2(f[1], f[0]) * kDeg;  // grows to the left
     if (!(vehicle == lastVehicle) || dt <= 0.0005f) { lastVehicle = vehicle; turning = pushing = 0; }
@@ -185,6 +232,7 @@ static Drive look(DWORD now) {
     // The player's own steering, never a taxi driver's.
     const uint64_t driverSeat[3] = {vehicle.a, vehicle.b, ~0ull};
     if (call(nSeat, driverSeat, 3, r) && Entity{r[0], r[1]} == ped) {
+        d.atWheel = !d.bike;
         uint64_t value = 0;
         const uint64_t args[4] = {vehicle.a, vehicle.b, kSteering, (uint64_t)&value};
         float s;
@@ -200,6 +248,7 @@ static Drive look(DWORD now) {
         memcpy(&g, r, 4);
         if (std::isfinite(g)) d.glance = g * kDeg;  // the game answers in radians, -pi .. pi
     }
+    if (d.first && d.atWheel && g_settings.enabled && g_settings.wheelCentre) d.wheel = wheelAside(vehicle, d, now);
     return d;
 }
 
@@ -211,8 +260,8 @@ static void report(const Drive& d, DWORD now) {
     if (d.vehicle && (int)d.first != lastFirst) { lastFirst = d.first; logLine("view: %s person in a vehicle", d.first ? "first" : "third"); }
     if (!d.vehicle || std::fabs(d.speed) < 15 || now - at < 4000 || lines >= 90) return;
     at = now; lines++;
-    logLine("drive: %3.0f km/h, steering %+.2f, turning %+.0f deg/s, pushing %+.1f, glance %+.0f%s | camera %+.1f deg, fov %.1f -> %.1f",
-            d.speed, d.steer, d.turning, d.pushing, d.glance, d.busy ? " (busy)" : "", (float)g_live.shownYaw, (float)g_live.gameFov, (float)g_live.shownFov);
+    logLine("drive: %3.0f km/h, steering %+.2f, turning %+.0f deg/s, pushing %+.1f, glance %+.0f%s | camera %+.1f deg, %+.1f cm, fov %.1f -> %.1f",
+            d.speed, d.steer, d.turning, d.pushing, d.glance, d.busy ? " (busy)" : "", (float)g_live.shownYaw, g_live.shownSide * 100, (float)g_live.gameFov, (float)g_live.shownFov);
 }
 
 void scriptStop() {

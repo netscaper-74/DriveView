@@ -20,6 +20,7 @@ A small plugin for GTA VI on PC. In first person, the view turns a little to the
 - **Field of view.** Separate settings on foot and driving, in first and third person, and wider with speed.
 - **First or third person.** Chosen in the menu, on foot, in a car and on a motorcycle. Third person everywhere to begin with, and the launcher's **F7** keeps working. Nothing changes the view by itself.
 - **Braking and motorcycles.** Under hard braking the view closes in and dips a little, as if you were thrown forward. On a motorcycle the horizon can stay level. All of it can be switched off.
+- **Centred on the steering wheel.** In some cars the game sits you a little to the side of the wheel. The mod measures it in each car and puts the first-person view in front of it. You can also move it left or right by hand. Off by default.
 - **Sun reflections (experimental).** Lower them in first person at the wheel to see the road better against the sun. It acts on every reflection, not only the windscreen. Off by default, and needs VISE.
 - **Car.** Automatic indicators, brake lights when stopped and radio volume, on or off without leaving the game. These are [LoronsoDev's mods](#car).
 - **One switch for everything.** Off gives you the game's own view, field of view and reflections at once, and keeps your settings. The three mods of the Car page have their own.
@@ -99,6 +100,7 @@ Delete `DriveView.asi` and the `DriveView` folder beside it.
 | Victory Bogdy | Started the way ViceHook does it, outside the game. **Not yet in the game** |
 | VODKA RDNA | **Not tried** |
 | Narrower view when braking, sun reflections | Added last: tested outside the game only, **not yet in the game** |
+| Centred on the steering wheel | Tested outside the game only, **not yet in the game** |
 | Outside the game | The camera's arithmetic, every page of the menu, and the finished plugin in a pretend game that drives corners, brakes, pauses and gets out |
 
 ## Troubleshooting

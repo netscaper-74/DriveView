@@ -24,6 +24,9 @@ static struct World {
     std::atomic<int> kind{0};
     std::atomic<int> asked{0};
     std::atomic<float> sun[2] = {-1.f, -1.f};  // what the mod holds the sun in reflections at, below zero: nothing
+    std::atomic<int> part{57};         // the steering wheel, below zero: a car without
+    std::atomic<float> aside{0.06f};   // how far it is to the right of the camera
+    std::atomic<uint64_t> car{20};
 } w;
 static double seconds() {
     LARGE_INTEGER a, b;
@@ -45,13 +48,19 @@ static void native(uint64_t id, const uint64_t* a, int n, uint64_t* r) {
     w.asked++;
     auto f = [&](int cell, float x, float y) { memcpy(&r[cell], &x, 4); memcpy((char*)&r[cell] + 4, &y, 4); };
     static float at;
+    static uint64_t given = 20;  // the car the mod was last told of: the test may already be in the next one
     switch (id) {
         case 0x6471F11FF69D8A77: r[0] = 10; r[1] = 11; break;                            // the player
         case 0xE2DA35F466854298: CHECK(n == 5 && a[0] == 10 && a[1] == 11); r[0] = w.inside; break;
-        case 0xE5D157829F6B52FE: CHECK(n == 3); if (w.inside) { r[0] = 20; r[1] = 21; } break;
+        case 0xE5D157829F6B52FE: CHECK(n == 3); if (w.inside) { r[0] = given = w.car; r[1] = 21; } break;
         case 0xD1F0E9882BD42914: r[0] = 1; break;
-        case 0x8F49AC9944BF22DD: CHECK(n == 3 && a[0] == 20 && a[2] == ~0ull); r[0] = w.driver ? 10 : 30; r[1] = w.driver ? 11 : 31; break;
-        case 0xB9A1D69F41F0839E: CHECK(a[0] == 20 && a[1] == 21); r[0] = (uint64_t)(int)w.kind; break;
+        // the steering wheel: the car stands at 100, 200, 5 of the map
+        case 0x3893EDB145357016: CHECK(n == 3 && a[0] == given && a[2] == 0x4EFA9C74); r[0] = (uint64_t)(int64_t)(int)w.part; break;
+        case 0xCB97E35A7D305AF1: CHECK(n == 3 && a[0] == given && (int)a[2] == w.part); f(0, 100 - 0.36f + w.aside, 200.5f); f(1, 5.6f, 0); break;
+        case 0xF467A691A6ACDFDF: CHECK(n == 0); f(0, 100 - 0.36f, 200); f(1, 5.9f, 0); break;
+        case 0xD3651963B68394E5: { CHECK(n == 4 && a[0] == given && a[1] == 21); float p[3]; memcpy(p, a + 2, 12); f(0, p[0] - 100, p[1] - 200); f(1, p[2] - 5, 0); break; }
+        case 0x8F49AC9944BF22DD: CHECK(n == 3 && a[0] == given && a[2] == ~0ull); r[0] = w.driver ? 10 : 30; r[1] = w.driver ? 11 : 31; break;
+        case 0xB9A1D69F41F0839E: CHECK(a[0] == given && a[1] == 21); r[0] = (uint64_t)(int)w.kind; break;
         case 0xA44F6468DBED263F: at = heading(); f(0, std::cos(at), std::sin(at)); break;
         case 0x95BE623A0D24F67E: { const float v = w.speed / 3.6f; f(0, v * std::cos(at), v * std::sin(at)); break; }
         case 0x2FB102F52A8CC950: { CHECK(n == 4 && a[2] == 0x74D5E091 && a[3]); const float s = w.steer; if (a[3]) memcpy((void*)a[3], &s, 4); r[0] = 1; break; }
@@ -72,9 +81,10 @@ static void native(uint64_t id, const uint64_t* a, int n, uint64_t* r) {
 // ---------------------------------------------------------------- the game's code
 
 constexpr uint32_t kCall = 0x04A24896, kViewport = 0x00874E80;
-struct Seen { float basis[12]; float fov; void* viewport; } g_seen;
+struct Seen { float basis[12]; float place[4]; float fov; void* viewport; } g_seen;
 static uint64_t realViewport(void* viewport, uint8_t* frame) {
     memcpy(g_seen.basis, frame, 48);
+    memcpy(g_seen.place, frame + 0x30, 16);
     memcpy(&g_seen.fov, frame + 0x50, 4);
     g_seen.viewport = viewport;
     return 77;
@@ -141,7 +151,9 @@ static Enter makeEnter() {
 static Enter g_enter;
 alignas(16) static uint8_t g_viewport[0x1000], g_frame[0x100];
 static const float kStraight[12] = {1, 0, 0, 5, 0, 1, 0, 6, 0, 0, 1, 7};
+static const float kPlace[4] = {12, 20, 5.9f, 4.2e-44f};  // the last one is no number: which square of the map
 static float g_turnedLeft, g_fov, g_shake;  // g_shake: how much the FOV moved in the last half second
+static float g_aside, g_stray;              // how far to the right of the car the picture was taken, and any other way
 
 // Draws for a while and keeps what the picture was made from at the end.
 static void drive(float forSeconds) {
@@ -150,12 +162,14 @@ static void drive(float forSeconds) {
     while (seconds() < end) {
         memcpy(g_frame, kStraight, 48);
         const float fov = 43;
+        memcpy(g_frame + 0x30, kPlace, 16);
         memcpy(g_frame + 0x50, &fov, 4);
         g_seen = {};
         g_enter(g_viewport, g_frame);
         float after;
         memcpy(&after, g_frame + 0x50, 4);
-        if (memcmp(g_frame, kStraight, 48) || after != 43) { CHECK(!"the game's own camera was not put back"); return; }
+        if (memcmp(&g_seen.place[3], &kPlace[3], 4)) { CHECK(!"the square of the map was changed"); return; }
+        if (memcmp(g_frame, kStraight, 48) || memcmp(g_frame + 0x30, kPlace, 16) || after != 43) { CHECK(!"the game's own camera was not put back"); return; }
         if (seconds() > end - 0.5) { low = std::min(low, g_seen.fov); high = std::max(high, g_seen.fov); }
         Sleep(7);
     }
@@ -163,6 +177,9 @@ static void drive(float forSeconds) {
     CHECK(g_seen.viewport == g_viewport);
     g_turnedLeft = std::atan2(-g_seen.basis[4], g_seen.basis[5]) * 57.29578f;
     g_fov = g_seen.fov;
+    // The car points east until it turns: its right is south.
+    g_aside = kPlace[1] - g_seen.place[1];
+    g_stray = std::fabs(g_seen.place[0] - kPlace[0]) + std::fabs(g_seen.place[2] - kPlace[2]);
 }
 
 // ---------------------------------------------------------------- the loaders
@@ -202,6 +219,8 @@ int wmain(int argc, wchar_t** argv) {
     WritePrivateProfileStringW(L"DriveView", L"ViewCar", L"1", ini.c_str());
     WritePrivateProfileStringW(L"DriveView", L"FovCarFirst", L"5", ini.c_str());
 
+    WritePrivateProfileStringW(L"DriveView", L"CentreOnWheel", vise ? L"1" : L"0", ini.c_str());
+    WritePrivateProfileStringW(L"DriveView", L"CameraSideCm", vise ? L"0" : L"-4", ini.c_str());
     if (vise) WritePrivateProfileStringW(L"DriveView", L"SunReflections", L"25", ini.c_str());
     const auto sunHeld = [] { return w.sun[0] >= 0 || w.sun[1] >= 0; };
 
@@ -238,7 +257,7 @@ int wmain(int argc, wchar_t** argv) {
         CHECK(vh.script != nullptr && vh.module == mod);
         script = CreateThread(nullptr, 0, scriptThread, (void*)vh.script, 0, nullptr);
     }
-    for (int i = 0; i < 100 && w.asked < 50; i++) Sleep(50);
+    for (int i = 0; i < 400 && w.asked < 50; i++) Sleep(50);  // a busy PC takes its time
     CHECK(w.asked >= 50);
     if (vise) Sleep(2500);
     const float extra = vise ? 0.f : 1.f;  // the launcher's own
@@ -255,7 +274,7 @@ int wmain(int argc, wchar_t** argv) {
         w.inside = w.first = true; now = 2;
         w.speed = 80; w.turning = 25; w.steer = -0.6f;
         drive(2.f);
-        CHECK(g_turnedLeft == 0 && g_fov == 43 && wanted == -1 && !sunHeld());
+        CHECK(g_turnedLeft == 0 && g_fov == 43 && wanted == -1 && !sunHeld() && g_aside == 0 && g_stray == 0);
         w.speed = 20;
         drive(0.5f);
         CHECK(g_fov == 43 && wanted == -1);
@@ -273,6 +292,16 @@ int wmain(int argc, wchar_t** argv) {
     drive(2.5f);
     printf("  standing:   fov %.2f, moving by %.2f\n", g_fov, g_shake);
     CHECK(std::fabs(g_fov - extra - dv::widerBy(43, 5)) < 0.05f && g_shake < 0.05f);
+    // In front of the steering wheel, or by hand, and only to the side.
+    printf("  aside:      %.1f cm\n", g_aside * 100);
+    CHECK(std::fabs(g_aside - (vise ? 0.06f : -0.04f)) < 0.002f && g_stray < 0.0001f);
+    if (vise) {  // another car, where the driver sits straight, then one that does not say, then back
+        w.car = 40; w.aside = 0; drive(2.f); CHECK(std::fabs(g_aside) < 0.002f);
+        w.car = 41; w.part = -1; w.aside = 0.06f; drive(1.5f); CHECK(std::fabs(g_aside) < 0.002f);
+        w.car = 42; w.part = 57; w.aside = 1.5f; drive(1.5f); CHECK(std::fabs(g_aside) < 0.002f);  // cannot be
+        w.driver = false; w.car = 43; w.aside = 0.06f; drive(1.5f); CHECK(std::fabs(g_aside) < 0.002f); w.driver = true;  // a taxi
+        w.car = 20; drive(2.5f); CHECK(std::fabs(g_aside - 0.06f) < 0.002f);
+    }
     w.speed = 80;
     drive(4.f);
     printf("  at 80 km/h: fov %.2f, moving by %.2f\n", g_fov, g_shake);
@@ -311,7 +340,7 @@ int wmain(int argc, wchar_t** argv) {
     drive(0.6f); CHECK(wanted == 0 && !sunHeld());
     now = 0; w.first = false;
     drive(0.6f); CHECK(wanted == -1);
-    CHECK(std::fabs(g_turnedLeft) < 0.01f && std::fabs(g_fov - 43 - extra) < 0.05f);
+    CHECK(std::fabs(g_turnedLeft) < 0.01f && std::fabs(g_fov - 43 - extra) < 0.05f && g_aside == 0 && g_stray == 0);
     if (!vise) CHECK(g_launcherCalls > 100);
 
     if (vise) {  // unloaded in the middle of the game: the picture is the game's again

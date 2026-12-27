@@ -52,4 +52,19 @@ struct SteeringSign {
     }
 };
 
+// Where the steering wheel is from the camera, which is not the same in every car. The driver's head moves a little
+// all the time: an average over two seconds is kept, one car at a time.
+struct WheelGauge {
+    float at = 0, seen = 0;
+    void forget() { at = seen = 0; }
+    bool known() const { return seen >= 0.2f; }
+    // right and ahead: from the camera to the wheel, metres
+    static bool likely(float right, float ahead) { return std::fabs(right) < 0.3f && ahead > 0.05f && ahead < 1.3f; }
+    void step(float right, float ahead, float dt) {
+        if (!likely(right, ahead) || dt <= 0) return;
+        seen = seen + dt < 2.f ? seen + dt : 2.f;
+        at += (right - at) * clampf(dt / seen, 0.f, 1.f);
+    }
+};
+
 }  // namespace dv

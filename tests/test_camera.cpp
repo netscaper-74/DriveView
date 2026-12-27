@@ -148,6 +148,53 @@ int main() {
         const float nonsense[12] = {};
         CHECK(!isBasis(nonsense));
     }
+    {   // in front of the steering wheel: only for the driver of a car, in first person, and never with a jolt
+        Tuning z = t; z.centre = true;
+        Camera c; Drive d = car; d.atWheel = true; d.speed = 50; run(c, d, z, 1);
+        CHECK(run(c, d, z, 1).side == 0);  // not measured yet
+        d.wheel = 0.06f;
+        float last = 0, most = 0;
+        for (int i = 0; i < 120; i++) { const float s = c.step(d, z, 1 / 60.f).side; most = std::fmax(most, std::fabs(s - last) * 60); CHECK(s >= last && s <= 0.0601f); last = s; }
+        CHECK(last > 0.0595f && most < 0.2f);  // metres per second
+        z.side = -0.02f; CHECK(std::fabs(run(c, d, z, 2).side - 0.04f) < 0.001f);
+        z.centre = false; CHECK(std::fabs(run(c, d, z, 2).side + 0.02f) < 0.001f);
+        z.centre = true; z.side = 0.15f; d.wheel = 0.29f; CHECK(run(c, d, z, 3).side <= 0.3001f);
+        for (int k = 0; k < 5; k++) {
+            Camera e; Drive o = d;
+            if (k == 0) o.first = false;
+            if (k == 1) o.atWheel = false;  // a passenger
+            if (k == 2) o.bike = true;
+            if (k == 3) o.busy = true;
+            if (k == 4) o.live = false;
+            CHECK(run(e, o, z, 2).side == 0);
+        }
+        Camera f; Drive o = d; o.first = false; run(f, o, z, 1); o.first = true;
+        CHECK(std::fabs(f.step(o, z, 1 / 60.f).side) > 0.29f);  // from the other view: there at once
+    }
+    {   // to the right of the car, whichever way it points and wherever the player looks
+        const float level[12] = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0};
+        float p[4] = {31.98f, 7, 3, 1234}; const float north[3] = {0, 1, 0};
+        slide(p, north, level, 0.06f);
+        CHECK(std::fabs(p[0] - 32.04f) < 0.0001f && p[1] == 7 && p[2] == 3 && p[3] == 1234);
+        float q[3] = {0, 0, 0}; const float west[3] = {-1, 0, 0};
+        slide(q, west, level, 0.1f);
+        CHECK(std::fabs(q[1] - 0.1f) < 0.0001f && std::fabs(q[0]) < 0.0001f);
+        float looking[12]; memcpy(looking, level, sizeof(looking)); spin(looking, looking + 4, 70);  // to the side
+        float s[3] = {0, 0, 0}; slide(s, north, looking, 0.1f);
+        CHECK(std::fabs(s[0] - 0.1f) < 0.0001f && std::fabs(s[1]) < 0.0001f);
+        float n[3] = {1, 2, 3}; const float nothing[3] = {};
+        slide(n, nothing, level, 0.1f); CHECK(n[0] == 1 && n[1] == 2 && n[2] == 3);
+    }
+    {   // the steering wheel's place: an average, without what cannot be
+        WheelGauge g;
+        for (int i = 0; i < 3; i++) g.step(0.06f, 0.5f, 0.05f);
+        CHECK(!g.known());
+        for (int i = 0; i < 100; i++) g.step(0.06f + (i % 2 ? 0.01f : -0.01f), 0.5f, 0.05f);
+        CHECK(g.known() && std::fabs(g.at - 0.06f) < 0.002f);
+        g.step(2.f, 0.5f, 0.05f); g.step(0.06f, -1.f, 0.05f); g.step(NAN, 0.5f, 0.05f);
+        CHECK(std::fabs(g.at - 0.06f) < 0.002f);
+        g.forget(); CHECK(!g.known() && g.at == 0);
+    }
     {   // steering counted the other way round is noticed, normal steering is not touched
         SteeringSign a, b;
         for (int i = 0; i < 200; i++) { a.learn(0.6f, -20, 50, 1 / 60.f); b.learn(0.6f, 20, 50, 1 / 60.f); }

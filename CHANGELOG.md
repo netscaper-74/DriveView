@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.2
+
+- **Centred on the steering wheel**, in First or third person: in some cars the game puts the first-person camera a little to the side of the wheel. The mod measures it in each car and corrects it. Off by default
+- Camera left or right, by hand, up to 15 cm
+- Both only for the driver of a car, in first person
+
 ## 0.1.1
 
 - One On/Off switch for the whole mod, first line of the menu. Off gives back the game's own view, field of view and reflections at once, and keeps your settings

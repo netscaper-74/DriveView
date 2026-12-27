@@ -39,6 +39,9 @@ struct Drive {            // what the game says, once per frame
     float turning = 0;    // how fast the vehicle turns, degrees per second, + is left
     float pushing = 0;    // acceleration, m/s2, below zero when braking
     float glance = 0;     // where the player looks with the stick or the mouse, degrees from straight ahead
+    bool atWheel = false; // driving a car, not riding in it
+    float wheel = 0;      // how far the steering wheel is to the right of the camera, metres; 0 when not known
+    float ahead[3] = {};  // where the vehicle points
 };
 
 struct Tuning {
@@ -53,9 +56,11 @@ struct Tuning {
     bool fovSpeedThird = true;   // both of them in third person too
     float nod = 0;               // degrees
     float horizon = 0;           // 0 .. 1
+    bool centre = false;         // in a car, in front of the steering wheel
+    float side = 0;              // ... and this much further to the right, metres
 };
 
-struct Shift { float yaw = 0, pitch = 0, fov = 0, horizon = 0; };
+struct Shift { float yaw = 0, pitch = 0, fov = 0, horizon = 0, side = 0; };
 
 inline float paceOf(float setting) { return 1.6f + 1.15f * clampf(setting, 1.f, 10.f); }  // 1: lazy, 10: at once
 
@@ -73,7 +78,7 @@ inline float beyond(float corner, float still) {
 }
 
 struct Camera {
-    Follow yaw, nod, base, faster, braking, level;
+    Follow yaw, nod, base, faster, braking, level, across;
     float corner = 0;
     bool wasFirst = false;
 
@@ -96,9 +101,13 @@ struct Camera {
         nod.step(inside && !d.busy ? t.nod * clampf(d.pushing / 9.f, -1.f, 1.f) : 0.f, 6.f, dt);
         level.step(inside && d.bike && !d.busy ? t.horizon : 0.f, 6.f, dt);
 
+        // Never further than a head can lean: past that, something was measured wrong.
+        const float seat = inside && d.atWheel && !d.bike && !d.busy ? clampf((t.centre ? d.wheel : 0.f) + t.side, -0.3f, 0.3f) : 0.f;
+
         if (d.first != wasFirst) {  // the game cuts from one view to the other: no glide between the two
             wasFirst = d.first;
             base.set(d.live ? t.fov : 0.f);
+            across.set(seat);
             if (!d.first) { yaw.set(0); nod.set(0); level.set(0); }
         }
         base.step(d.live && !d.busy ? t.fov : 0.f, 7.f, dt);
@@ -107,8 +116,10 @@ struct Camera {
         // Thrown forward by the brakes: quickly there, slowly back. Letting go of the throttle is not braking.
         const float hard = widens && forward > 3 ? t.fovBrake * smoothstep(2.5f, 9.f, -d.pushing) : 0.f;
         braking.step(-hard, -hard < braking.at ? 5.f : 2.f, dt);
+        across.step(seat, 5.f, dt);
 
         Shift s;
+        s.side = across.at;
         s.yaw = yaw.at; s.pitch = nod.at; s.fov = base.at + faster.at + braking.at; s.horizon = level.at;
         return s;
     }
@@ -149,6 +160,15 @@ inline void turnBasis(float* m, const Shift& s) {
     }
     if (std::fabs(s.yaw) > 0.001f) spin(r, f, s.yaw);   // forward goes to the left, away from right
     if (std::fabs(s.pitch) > 0.001f) spin(f, u, s.pitch);
+}
+// To the right of the vehicle, wherever the player looks. Only x, y and z are touched: what follows them says in
+// which 32 m square of the map they are counted.
+inline void slide(float* place, const float* ahead, const float* basis, float metres) {
+    const float *a = ahead, *u = basis + 8;
+    const float r[3] = {a[1] * u[2] - a[2] * u[1], a[2] * u[0] - a[0] * u[2], a[0] * u[1] - a[1] * u[0]};
+    const float length = std::sqrt(dot3(r, r));
+    if (!(length > 0.5f && length < 1.1f) || std::fabs(metres) < 0.0005f) return;
+    for (int i = 0; i < 3; i++) place[i] += r[i] / length * metres;
 }
 
 }  // namespace dv

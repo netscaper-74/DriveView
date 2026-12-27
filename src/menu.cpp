@@ -151,6 +151,8 @@ static void build() {
             addChoice(T_ON_FOOT, T_VIEW_ROW_H, s.viewFoot, {T_THIRD, T_FIRST});
             addChoice(T_CAR, T_VIEW_ROW_H, s.viewCar, {T_THIRD, T_FIRST});
             addChoice(T_BIKE, T_VIEW_ROW_H, s.viewBike, {T_THIRD, T_FIRST});
+            addChoice(T_CENTRE, T_CENTRE_H, s.wheelCentre, {T_NO, T_YES}).row.gap = true;
+            addValue(T_SIDE, T_SIDE_H, s.side, -15, 15, 1, s.side ? format(L"%+d cm", (int)s.side) : L"0 cm");
             addValue(T_SUN, T_SUN_H, s.sunGlass, 0, 100, 10, s.sunGlass < 100 ? format(L"%d %%", (int)s.sunGlass) : tr(T_GAME)).row.gap = true;
             break;
         case P_MODS:

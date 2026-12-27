@@ -1,7 +1,7 @@
 // DriveView - the one place where the picture is changed.
 //
 // Once per frame the game makes its main viewport from the camera, with a single call. That call goes through
-// here first: the direction and the width of the view are changed for the picture, then put back. The game's own
+// here first: the direction, the place and the width of the view are changed for the picture, then put back. The game's own
 // camera never moves, so aiming, the right stick and the launcher's options keep working as before.
 //
 // Clancy, LarpMoreBetter and others redirect the same call for their own field of view. Whatever is there when
@@ -20,7 +20,7 @@ constexpr uint32_t kCall = 0x04A24896, kViewport = 0x00874E80;
 // mov rcx,rsi; mov rdx,rdi; mov [rsi+870h],rax; call ....; vmovaps xmm6,[rsp+30h]
 static const uint8_t kBefore[] = {0x48, 0x89, 0xF1, 0x48, 0x89, 0xFA, 0x48, 0x89, 0x86, 0x70, 0x08, 0x00, 0x00};
 static const uint8_t kAfter[] = {0xC5, 0xF8, 0x28, 0x74, 0x24, 0x30};
-constexpr int kFovAt = 0x50;
+constexpr int kPlaceAt = 0x30, kFovAt = 0x50;
 
 typedef uint64_t (*MakeViewport)(void* viewport, uint8_t* frame, uint64_t c, uint64_t d);
 static MakeViewport g_next;
@@ -41,6 +41,8 @@ static Tuning tuningFor(const Drive& d) {
     t.fovSpeedThird = s.fovSpeedThird;
     t.nod = s.nod * 0.5f;
     t.horizon = s.horizon / 100.f;
+    t.centre = s.wheelCentre;
+    t.side = s.side / 100.f;
     return t;
 }
 
@@ -60,24 +62,33 @@ static uint64_t makeViewport(void* viewport, uint8_t* frame, uint64_t c, uint64_
     const Drive drive = g_live.read();
     const Shift shift = camera.step(drive, tuningFor(drive), secondsSinceLast());
 
-    float basis[12], fov;
+    float basis[12], place[3], fov;
     if (!frame) return next(viewport, frame, c, d);
     memcpy(basis, frame, sizeof(basis));
+    memcpy(place, frame + kPlaceAt, sizeof(place));
     memcpy(&fov, frame + kFovAt, 4);
     if (!std::isfinite(fov) || !isBasis(basis)) return next(viewport, frame, c, d);
 
     float turned[12];
     memcpy(turned, basis, sizeof(turned));
     turnBasis(turned, shift);
+    static float ahead[3];  // the last known: it still counts while the view slides back, in a pause or on the way out
+    if (drive.vehicle) memcpy(ahead, drive.ahead, sizeof(ahead));
+    float moved[3];
+    memcpy(moved, place, sizeof(moved));
+    slide(moved, ahead, basis, shift.side);
     const float wider = widerBy(fov, shift.fov);
     g_live.shownYaw = shift.yaw;
+    g_live.shownSide = shift.side;
     g_live.gameFov = fov;
     g_live.shownFov = wider;
 
     memcpy(frame, turned, sizeof(turned));
+    memcpy(frame + kPlaceAt, moved, sizeof(moved));
     memcpy(frame + kFovAt, &wider, 4);
     const uint64_t r = next(viewport, frame, c, d);
     memcpy(frame, basis, sizeof(basis));
+    memcpy(frame + kPlaceAt, place, sizeof(place));
     memcpy(frame + kFovAt, &fov, 4);
     return r;
 }
