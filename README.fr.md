@@ -17,7 +17,8 @@ Un petit plugin pour GTA VI sur PC. En première personne, la vue tourne un peu 
 - **Virages.** En première personne, la vue tourne vers le virage avec ton volant et la voiture. Les gauche-droite rapides sont adoucis et les petites corrections ignorées. Elle te laisse la main quand tu touches le stick droit, vises, regardes derrière, te gares ou recules.
 - **Champ de vision.** Des réglages séparés à pied et en conduite, en première et troisième personne, et une vue qui s'élargit avec la vitesse.
 - **Première ou troisième personne.** Choisie dans le menu, à pied, en voiture et à moto. Au départ, troisième personne partout, et le **F7** du launcher marche toujours. Rien ne change la vue tout seul.
-- **Freinage et moto.** La vue plonge un peu quand tu freines. À moto, l'horizon peut rester droit. Les deux se coupent.
+- **Freinage et moto.** Quand tu freines fort, la vue se resserre et plonge un peu, comme si tu partais en avant. À moto, l'horizon peut rester droit. Tout se coupe.
+- **Reflets du soleil (expérimental).** Baisse-les en première personne au volant pour mieux voir la route face au soleil. Ça agit sur tous les reflets, pas seulement sur le pare-brise. Désactivé au départ, et il faut VISE.
 - **Voiture.** Clignotants automatiques, feux stop à l'arrêt et volume de la radio, activés ou coupés sans quitter le jeu. Ce sont les [mods de LoronsoDev](#voiture).
 - **Désactivé, Léger, Normal, Fort**, ou tes propres réglages.
 
@@ -25,7 +26,7 @@ Un petit plugin pour GTA VI sur PC. En première personne, la vue tourne un peu 
 
 - Windows 10 ou 11, 64 bits
 - GTA VI 1.0.2.1. Avec une autre version, le menu s'ouvre mais la caméra reste celle du jeu
-- Un launcher avec le chargeur de mods VISE (Clancy, VODKA, Vodka Continued, LarpMoreBetter) ou avec ViceHook (Victory Bogdy)
+- Un launcher avec le chargeur de mods VISE (Clancy, Tequila, VODKA, Vodka Continued, LarpMoreBetter) ou avec ViceHook (Victory Bogdy)
 
 ## Installer
 
@@ -36,7 +37,7 @@ Ferme d'abord le jeu.
 | Launcher | Dossier |
 |---|---|
 | Clancy | `mods\vise` |
-| VODKA, Vodka Continued | le dossier du launcher |
+| Tequila, VODKA, Vodka Continued | le dossier du launcher (là où VISE est installé) |
 | LarpMoreBetter | `bin`, ou glisse `DriveView.asi` dans son onglet **Mods** |
 
 **Avec ViceHook seulement.** Mets `DriveView.asi` dans le dossier `mods`, à côté de `ViceHook.dll`.
@@ -88,10 +89,11 @@ Supprime `DriveView.asi` et le dossier `DriveView` à côté.
 
 | | |
 |---|---|
-| Clancy 2.1.0 | En jeu : il se charge à côté de ForceInput, le menu s'ouvre, la caméra démarre. **Virages, champ de vision et vues pas encore essayés en conduisant** |
+| Clancy 2.1.0, Tequila 0.7.2 | En jeu, avec VISE : menu, virages, champ de vision, première et troisième personne, en voiture |
 | VODKA, Vodka Continued, LarpMoreBetter | Même chargeur de mods, **pas encore en jeu** |
 | Victory Bogdy | Démarré comme le fait ViceHook, hors du jeu. **Pas encore en jeu** |
 | VODKA RDNA | **Pas essayé** |
+| Vue plus serrée au freinage, reflets du soleil | Ajoutés en dernier : testés hors du jeu seulement, **pas encore en jeu** |
 | Hors du jeu | Les calculs de la caméra, toutes les pages du menu, et le plugin fini dans un faux jeu qui prend des virages, freine, se met en pause et descend de voiture |
 
 ## En cas de problème
@@ -99,7 +101,7 @@ Supprime `DriveView.asi` et le dossier `DriveView` à côté.
 - **F6 ne fait rien.** Regarde `DriveView.log`. Pas de fichier : le plugin n'est pas chargé, vérifie le dossier. Si un autre outil utilise F6, change la touche dans Options du menu.
 - **Le menu dit « Caméra indisponible » ou « Version du jeu non prise en charge ».** Le jeu n'est pas la version que le mod connaît. Dans ce cas, rien n'est changé.
 - **La vue tourne trop ou pas assez.** Caméra de conduite > Léger ou Fort, ou Regard dans les virages pour chaque valeur.
-- **Ça donne mal au cœur.** Monte Douceur et Zone morte, et coupe le mouvement de tête au freinage.
+- **Ça donne mal au cœur.** Monte Douceur et Zone morte, et coupe le mouvement de tête et la vue plus serrée au freinage.
 - **Quelque chose cloche.** Caméra de conduite > Désactivé, puis ouvre une Issue avec `DriveView.log`.
 
 ## Alerte antivirus

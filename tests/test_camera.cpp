@@ -110,6 +110,23 @@ int main() {
         d.first = false; CHECK(std::fabs(run(b, d, t, 4).fov - 8) < 0.1f);
         t.fovSpeedThird = false; CHECK(run(c, d, t, 4).fov < 0.01f); t.fovSpeedThird = true;
     }
+    {   // braking hard closes the view in, lifting off does not, and it comes back without a jolt
+        Tuning z = t; z.fovSpeed = 0; z.fovBrake = 5;
+        Camera a; Drive d = car; d.speed = 90;
+        d.pushing = -2; CHECK(run(a, d, z, 2).fov == 0);
+        d.pushing = -9; const float in = run(a, d, z, 0.6f).fov, full = run(a, d, z, 2).fov;
+        CHECK(in < -3 && full >= -5.01f && full < -4.9f);
+        d.pushing = 0; d.speed = 0; float last = full, most = 0;
+        for (int i = 0; i < 240; i++) { const float f = a.step(d, z, 1 / 60.f).fov; most = std::fmax(most, std::fabs(f - last) * 60); CHECK(f >= last - 0.001f && f <= 0.001f); last = f; }
+        CHECK(last > -0.1f && most < 8);
+        for (int k = 0; k < 3; k++) {  // reversing away, aiming, third person when not wanted
+            Camera c; Drive e = car; e.speed = 60; e.pushing = -9; Tuning y = z;
+            if (k == 0) e.speed = -20;
+            if (k == 1) e.busy = true;
+            if (k == 2) { e.first = false; y.fovSpeedThird = false; }
+            CHECK(run(c, e, y, 1).fov == 0);
+        }
+    }
     {   // field of view: there and back, limits, scopes untouched
         for (float h = 25; h < 100; h += 5) CHECK(std::fabs(heightOf(widthOf(h)) - h) < 0.001f);
         CHECK(widerBy(50, 0) == 50 && widerBy(15, 20) == 15 && widerBy(43, 10) > 43 && widerBy(43, -5) < 43);

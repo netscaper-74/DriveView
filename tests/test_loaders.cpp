@@ -23,6 +23,7 @@ static struct World {
     std::atomic<float> speed{0}, turning{0}, steer{0}, glance{0};  // km/h, deg/s + left, + right, radians
     std::atomic<int> kind{0};
     std::atomic<int> asked{0};
+    std::atomic<float> sun[2] = {-1.f, -1.f};  // what the mod holds the sun in reflections at, below zero: nothing
 } w;
 static double seconds() {
     LARGE_INTEGER a, b;
@@ -60,6 +61,10 @@ static void native(uint64_t id, const uint64_t* a, int n, uint64_t* r) {
         case 0xE391F2AC5DB3E2CB: r[0] = w.first; break;
         case 0x02FB2A5D701F2DB0: r[0] = w.behind; break;
         case 0xFB7667553B540AC9: f(0, w.glance, 0); break;
+        // VISE's own, for the light of the picture: the game wants 2 and 1
+        case 0x5649534554435647: CHECK(n == 1 && (a[0] == 0xB455286E || a[0] == 0x30E855A4)); f(0, a[0] == 0xB455286E ? 2.f : 1.f, 0); break;
+        case 0x5649534554435631: { CHECK(n == 2); float v; memcpy(&v, &a[1], 4); w.sun[a[0] != 0xB455286E] = v; r[0] = 1; break; }
+        case 0x5649534554435630: CHECK(n == 1); w.sun[a[0] != 0xB455286E] = -1; r[0] = 1; break;
         default: CHECK(!"a function of the game nobody expected");
     }
 }
@@ -196,6 +201,9 @@ int wmain(int argc, wchar_t** argv) {
     WritePrivateProfileStringW(L"DriveView", L"ViewCar", L"1", ini.c_str());
     WritePrivateProfileStringW(L"DriveView", L"FovCarFirst", L"5", ini.c_str());
 
+    if (vise) WritePrivateProfileStringW(L"DriveView", L"SunReflections", L"25", ini.c_str());
+    const auto sunHeld = [] { return w.sun[0] >= 0 || w.sun[1] >= 0; };
+
     FakeViceHook vh{};
     HANDLE script = nullptr;
     if (!vise) {
@@ -240,6 +248,8 @@ int wmain(int argc, wchar_t** argv) {
     drive(0.5f);
     CHECK(std::fabs(g_turnedLeft) < 0.01f && std::fabs(g_fov - 43 - extra) < 0.01f && wanted == -1);
 
+    CHECK(!sunHeld());
+
     // Into the car: first person is asked for, the game goes there.
     w.inside = true;
     drive(0.7f);
@@ -254,6 +264,15 @@ int wmain(int argc, wchar_t** argv) {
     drive(4.f);
     printf("  at 80 km/h: fov %.2f, moving by %.2f\n", g_fov, g_shake);
     CHECK(std::fabs(g_fov - extra - dv::widerBy(43, 5 + 8 * dv::smoothstep(30, 180, 80))) < 0.05f && g_shake < 0.05f);
+
+    if (vise) CHECK(std::fabs(w.sun[0] - 1) < 0.001f && std::fabs(w.sun[1] - 0.5f) < 0.001f);  // a quarter of 2 x 1
+    else CHECK(!sunHeld());                                                                  // left to the game by default
+
+    // Braking hard closes the view in: 3 degrees by default, and the speed goes with it.
+    const float before = g_fov;
+    for (const double from = seconds(); w.speed > 28; drive(0.001f)) w.speed = 80 - 32 * (float)(seconds() - from);  // 0.9 g
+    printf("  braking:    fov %.2f, was %.2f\n", g_fov, before);
+    CHECK(g_fov < before - 1.5f);
 
     // A left bend at 80 km/h, then a right one.
     w.speed = 80; w.turning = 25; w.steer = -0.6f;
@@ -276,7 +295,7 @@ int wmain(int argc, wchar_t** argv) {
 
     // Out of the car: third person again, then nothing is asked any more.
     w.speed = 0; w.turning = 0; w.steer = 0; w.inside = false;
-    drive(0.6f); CHECK(wanted == 0);
+    drive(0.6f); CHECK(wanted == 0 && !sunHeld());
     now = 0; w.first = false;
     drive(0.6f); CHECK(wanted == -1);
     CHECK(std::fabs(g_turnedLeft) < 0.01f && std::fabs(g_fov - 43 - extra) < 0.05f);
@@ -286,7 +305,7 @@ int wmain(int argc, wchar_t** argv) {
         w.inside = w.first = true; w.speed = 80; w.turning = 25; w.steer = -0.6f; drive(1.f);
         ((vise_plugin_shutdown_fn)GetProcAddress(mod, "vise_plugin_shutdown"))(&host);
         WaitForSingleObject(script, 2000);
-        drive(2.f); CHECK(std::fabs(g_turnedLeft) < 0.2f);
+        drive(2.f); CHECK(std::fabs(g_turnedLeft) < 0.2f && !sunHeld());
     }
     printf("%ls: %d checks, %d failed\n", argv[1], g_all, g_bad);
     fflush(stdout);

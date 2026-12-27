@@ -17,7 +17,8 @@ A small plugin for GTA VI on PC. In first person, the view turns a little to the
 - **Corners.** In first person, the view turns towards the corner with your steering and the car. Quick left-rights are smoothed out and small corrections ignored. It lets go when you use the right stick, aim, look behind, park or reverse.
 - **Field of view.** Separate settings on foot and driving, in first and third person, and wider with speed.
 - **First or third person.** Chosen in the menu, on foot, in a car and on a motorcycle. Third person everywhere to begin with, and the launcher's **F7** keeps working. Nothing changes the view by itself.
-- **Braking and motorcycles.** The view dips a little when you brake. On a motorcycle the horizon can stay level. Both can be switched off.
+- **Braking and motorcycles.** Under hard braking the view closes in and dips a little, as if you were thrown forward. On a motorcycle the horizon can stay level. All of it can be switched off.
+- **Sun reflections (experimental).** Lower them in first person at the wheel to see the road better against the sun. It acts on every reflection, not only the windscreen. Off by default, and needs VISE.
 - **Car.** Automatic indicators, brake lights when stopped and radio volume, on or off without leaving the game. These are [LoronsoDev's mods](#car).
 - **Off, Light, Normal, Strong**, or your own settings.
 
@@ -25,7 +26,7 @@ A small plugin for GTA VI on PC. In first person, the view turns a little to the
 
 - Windows 10 or 11, 64-bit
 - GTA VI 1.0.2.1. With another version the menu opens, but the camera stays the game's
-- A launcher with the VISE mod loader (Clancy, VODKA, Vodka Continued, LarpMoreBetter) or with ViceHook (Victory Bogdy)
+- A launcher with the VISE mod loader (Clancy, Tequila, VODKA, Vodka Continued, LarpMoreBetter) or with ViceHook (Victory Bogdy)
 
 ## Install
 
@@ -36,7 +37,7 @@ Close the game first.
 | Launcher | Folder |
 |---|---|
 | Clancy | `mods\vise` |
-| VODKA, Vodka Continued | the launcher's folder |
+| Tequila, VODKA, Vodka Continued | the launcher's folder (where VISE is installed) |
 | LarpMoreBetter | `bin`, or drop `DriveView.asi` on its **Mods** tab |
 
 **With ViceHook only.** Put `DriveView.asi` in the `mods` folder, next to `ViceHook.dll`.
@@ -88,10 +89,11 @@ Delete `DriveView.asi` and the `DriveView` folder beside it.
 
 | | |
 |---|---|
-| Clancy 2.1.0 | In the game: it loads next to ForceInput, the menu opens, the camera starts. **Corners, field of view and views not yet driven with** |
+| Clancy 2.1.0, Tequila 0.7.2 | In the game, through VISE: menu, corners, field of view, first and third person, in a car |
 | VODKA, Vodka Continued, LarpMoreBetter | Same mod loader, **not yet in the game** |
 | Victory Bogdy | Started the way ViceHook does it, outside the game. **Not yet in the game** |
 | VODKA RDNA | **Not tried** |
+| Narrower view when braking, sun reflections | Added last: tested outside the game only, **not yet in the game** |
 | Outside the game | The camera's arithmetic, every page of the menu, and the finished plugin in a pretend game that drives corners, brakes, pauses and gets out |
 
 ## Troubleshooting
@@ -99,7 +101,7 @@ Delete `DriveView.asi` and the `DriveView` folder beside it.
 - **F6 does nothing.** Look at `DriveView.log`. No file: the plugin is not loaded, check the folder. If another tool uses F6, change the key in Menu options.
 - **The menu says "Camera not available" or "Game version not supported".** The game is not the version the mod knows. Nothing is changed in that case.
 - **The view turns too much or too little.** Driving camera > Light or Strong, or Looking into corners for each value.
-- **It makes you feel sick.** Raise Smoothness and Dead zone, and switch off the head movement when braking.
+- **It makes you feel sick.** Raise Smoothness and Dead zone, and switch off the head movement and the narrower view when braking.
 - **Something looks wrong.** Driving camera > Off, then open an issue with `DriveView.log`.
 
 ## Antivirus warnings
@@ -112,7 +114,9 @@ DriveView runs inside the game's process, reads the keyboard and the controller 
 
 Once per frame the game makes its picture from its camera, with a single call. DriveView puts itself in front of that call, in memory only: it turns and widens the view for the picture, then puts everything back. The game's own camera does not move, so aiming and the right stick work as before. When a launcher already uses that call for its own field of view, DriveView calls it in turn.
 
-The code around that call is compared byte by byte before anything is changed. If it is not what the mod knows, the mod leaves it alone. No file of the game, the launcher or another mod is edited, except the `Enabled` line described above.
+The code around that call is compared byte by byte before anything is changed. If it is not what the mod knows, the mod leaves it alone. The sun reflections go through a function of VISE that holds two of the game's lighting values, and gives them back when you get out.
+
+No file of the game, the launcher or another mod is edited, except the `Enabled` line described above.
 
 ## Building from source
 

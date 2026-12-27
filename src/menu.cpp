@@ -27,12 +27,12 @@ static std::wstring format(const wchar_t* f, ...) {
 
 // ---------------------------------------------------------------- styles: several settings in one
 
-struct Style { int name, lookCar, lookBike, lookFast, lookBack, fovSpeed, nod; };
+struct Style { int name, lookCar, lookBike, lookFast, lookBack, fovSpeed, fovBrake, nod; };
 static const Style kStyles[] = {
-    {T_OFF, 0, 0, 5, 5, 0, 0},
-    {T_LIGHT, 7, 5, 4, 5, 4, 1},
-    {T_NORMAL, 12, 8, 5, 5, 8, 2},
-    {T_STRONG, 20, 14, 7, 6, 14, 4},
+    {T_OFF, 0, 0, 5, 5, 0, 0, 0},
+    {T_LIGHT, 7, 5, 4, 5, 4, 1, 1},
+    {T_NORMAL, 12, 8, 5, 5, 8, 3, 2},
+    {T_STRONG, 20, 14, 7, 6, 14, 5, 4},
 };
 constexpr int kStyleCount = ARRAYSIZE(kStyles);
 
@@ -40,7 +40,8 @@ static int currentStyle() {
     const Settings& s = g_settings;
     for (int k = 0; k < kStyleCount; k++) {
         const Style& t = kStyles[k];
-        if (s.lookCar == t.lookCar && s.lookBike == t.lookBike && s.fovSpeed == t.fovSpeed && s.nod == t.nod &&
+        if (s.lookCar == t.lookCar && s.lookBike == t.lookBike && s.fovSpeed == t.fovSpeed && s.fovBrake == t.fovBrake &&
+            s.nod == t.nod &&
             (k == 0 || (s.lookFast == t.lookFast && s.lookBack == t.lookBack))) return k;
     }
     return -1;
@@ -49,7 +50,7 @@ static void setStyle(int k) {
     const Style& t = kStyles[k];
     Settings& s = g_settings;
     s.lookCar = t.lookCar; s.lookBike = t.lookBike; s.lookFast = t.lookFast; s.lookBack = t.lookBack;
-    s.fovSpeed = t.fovSpeed; s.nod = t.nod;
+    s.fovSpeed = t.fovSpeed; s.fovBrake = t.fovBrake; s.nod = t.nod;
 }
 
 // ---------------------------------------------------------------- pages
@@ -137,12 +138,14 @@ static void build() {
             addFov(T_FOV_FOOT3, s.fovFootThird);
             addValue(T_SPEED, T_SPEED_H, s.fovSpeed, 0, 25, 1, s.fovSpeed ? format(L"+%d°", (int)s.fovSpeed) : tr(T_OFF)).row.gap = true;
             addValue(T_SPEED_AT, T_SPEED_AT_H, s.fovSpeedAt, 80, 300, 10, format(L"%d km/h", (int)s.fovSpeedAt));
+            addValue(T_BRAKE, T_BRAKE_H, s.fovBrake, 0, 15, 1, s.fovBrake ? format(L"-%d°", (int)s.fovBrake) : tr(T_OFF));
             addChoice(T_SPEED_3, T_SPEED_3_H, s.fovSpeedThird, {T_NO, T_YES});
             break;
         case P_VIEW:
             addChoice(T_ON_FOOT, T_VIEW_ROW_H, s.viewFoot, {T_THIRD, T_FIRST});
             addChoice(T_CAR, T_VIEW_ROW_H, s.viewCar, {T_THIRD, T_FIRST});
             addChoice(T_BIKE, T_VIEW_ROW_H, s.viewBike, {T_THIRD, T_FIRST});
+            addValue(T_SUN, T_SUN_H, s.sunGlass, 0, 100, 10, s.sunGlass < 100 ? format(L"%d %%", (int)s.sunGlass) : tr(T_GAME)).row.gap = true;
             break;
         case P_MODS:
             for (int k = 0; k < (int)ARRAYSIZE(kMods); k++) {

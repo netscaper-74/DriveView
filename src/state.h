@@ -29,9 +29,10 @@ struct Settings {
     std::atomic<int> lookCar, lookBike, lookFast, lookBack, lookFrom;               // the camera turns into corners
     std::atomic<int> lookStill, lookSmooth;                                         // ... not for small corrections, calmly
     std::atomic<int> fovCarFirst, fovCarThird, fovFootFirst, fovFootThird;          // degrees added to the game's
-    std::atomic<int> fovSpeed, fovSpeedAt, fovSpeedThird;                           // ... more with speed
+    std::atomic<int> fovSpeed, fovSpeedAt, fovBrake, fovSpeedThird;                 // ... more with speed, less when braking
     std::atomic<int> nod, horizon;                                                  // braking, motorcycles
     std::atomic<int> viewFoot, viewCar, viewBike;                                   // View
+    std::atomic<int> sunGlass;                                                      // sun in reflections, percent of the game's
     std::atomic<int> padShortcut, menuKey, menuSize, language;                      // the menu itself
 };
 struct Field {

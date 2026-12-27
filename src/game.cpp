@@ -97,6 +97,40 @@ static void keepView(bool first, DWORD now) {
     g_view.step(first, *(int32_t*)(o + kViewNow), *(int32_t*)(o + kViewWanted), now);
 }
 
+// ---------------------------------------------------------------- the sun in reflections
+
+// VISE can hold one of the values the game lights its picture with (its documentation: "Timecycle variables"). The
+// two that weigh the sun in reflections are held at a part of what the game wants, only in first person at the wheel.
+static Native nLightSet{0x5649534554435631, "VISE::_SET_TIMECYCLE_VAR_OVERRIDE"},
+    nLightClear{0x5649534554435630, "VISE::_CLEAR_TIMECYCLE_VAR_OVERRIDE"}, nLightGet{0x5649534554435647, "VISE::_GET_TIMECYCLE_VAR"};
+static const uint32_t kSunLights[] = {0xB455286E, 0x30E855A4};  // reflection_tweak_directional, .._directional_mult
+
+static void dimSun(int percent, DWORD now) {
+    static bool held = false, said = false;
+    static DWORD last = 0;
+    uint64_t r[4];
+    if (percent >= 100) {
+        if (!held) return;
+        held = false;
+        for (const uint64_t var : kSunLights) call(nLightClear, &var, 1, r);
+        return;
+    }
+    if (held && now - last < 100) return;  // the game's own value moves with the weather
+    last = now;
+    float game[2] = {};
+    for (int i = 0; i < 2; i++) {
+        const uint64_t var = kSunLights[i];
+        if (!call(nLightGet, &var, 1, r)) return;
+        memcpy(&game[i], r, 4);
+        if (!std::isfinite(game[i])) continue;
+        const float wanted = game[i] * std::sqrt(percent / 100.f);  // one multiplies the other: together, the percentage
+        uint64_t args[2] = {var, 0};
+        memcpy(&args[1], &wanted, 4);
+        if (call(nLightSet, args, 2, r) && (r[0] & 0xFF)) held = true;
+    }
+    if (!said) { said = true; logLine("sun in reflections: the game's %.2f and %.2f, now at %d %%", game[0], game[1], percent); }
+}
+
 // ---------------------------------------------------------------- every frame
 
 static Drive look(DWORD now) {
@@ -203,6 +237,7 @@ void scriptMain(const Host& host, uint8_t* image) {
         const DWORD now = GetTickCount();
         const Drive d = look(now);
         g_live.write(d);
+        dimSun(d.live && d.vehicle && d.first ? (int)g_settings.sunGlass : 100, now);
         if (!d.live) continue;
         const Settings& s = g_settings;
         const bool first = (d.vehicle ? (d.bike ? s.viewBike : s.viewCar) : s.viewFoot) == VIEW_FIRST;
@@ -210,6 +245,7 @@ void scriptMain(const Host& host, uint8_t* image) {
         if (now - changed >= 250) keepView(first, now);  // getting in or out settles first
         report(d, now);
     }
+    dimSun(100, GetTickCount());
     if (g_view.busy()) keepView(false, GetTickCount());
 }
 

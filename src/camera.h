@@ -49,7 +49,8 @@ struct Tuning {
     float smooth = 0;            // 0 .. 10
     float fov = 0;               // for this view
     float fovSpeed = 0, fovSpeedAt = 180;
-    bool fovSpeedThird = true;
+    float fovBrake = 0;          // degrees taken away when braking hard
+    bool fovSpeedThird = true;   // both of them in third person too
     float nod = 0;               // degrees
     float horizon = 0;           // 0 .. 1
 };
@@ -72,7 +73,7 @@ inline float beyond(float corner, float still) {
 }
 
 struct Camera {
-    Follow yaw, nod, base, faster, level;
+    Follow yaw, nod, base, faster, braking, level;
     float corner = 0;
     bool wasFirst = false;
 
@@ -103,9 +104,12 @@ struct Camera {
         base.step(d.live && !d.busy ? t.fov : 0.f, 7.f, dt);
         const bool widens = d.live && d.vehicle && !d.busy && (d.first || t.fovSpeedThird);
         faster.step(widens ? t.fovSpeed * smoothstep(30.f, t.fovSpeedAt > 40 ? t.fovSpeedAt : 40.f, forward) : 0.f, 2.5f, dt);
+        // Thrown forward by the brakes: quickly there, slowly back. Letting go of the throttle is not braking.
+        const float hard = widens && forward > 3 ? t.fovBrake * smoothstep(2.5f, 9.f, -d.pushing) : 0.f;
+        braking.step(-hard, -hard < braking.at ? 5.f : 2.f, dt);
 
         Shift s;
-        s.yaw = yaw.at; s.pitch = nod.at; s.fov = base.at + faster.at; s.horizon = level.at;
+        s.yaw = yaw.at; s.pitch = nod.at; s.fov = base.at + faster.at + braking.at; s.horizon = level.at;
         return s;
     }
 };
