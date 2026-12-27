@@ -80,7 +80,7 @@ Si la vue bouge trop pour toi, monte d'abord **Douceur**, puis baisse **En voitu
 Derrière cette page, il y a trois mods faits par [LoronsoDev](https://github.com/LoronsoDev/gta6-vise-mods), leur développeur d'origine, à qui reviennent le mérite et nos remerciements : Auto Indicators, Immersive Lights et Radio Volume. **Ils ne sont pas inclus ici** : installe-les d'abord. DriveView écrit seulement la ligne `Enabled` de leurs propres fichiers de réglages, et ils suivent en deux secondes.
 
 - **Pas installé** : ce mod n'est pas dans ce launcher.
-- **Toujours actif** : cette version du mod n'a pas d'interrupteur. C'est le cas de Radio Volume 1.0.1 et plus ancien. Celui qui a l'interrupteur est dans [notre version du mod de LoronsoDev pour Clancy et ViceHook](https://github.com/netscaper-74/gta6-vise-mods/releases), depuis la 1.2.1-clancy.4.
+- **Toujours actif** : cette version du mod n'a pas d'interrupteur. C'est le cas de Radio Volume 1.0.1 et plus ancien. Celui qui a l'interrupteur est dans [notre version adaptée du mod de LoronsoDev](https://github.com/netscaper-74/gta6-vise-mods/releases) pour VISE et ViceHook, 1.2.1-clancy.5 ou plus récente.
 
 ## Fichier de réglages
 
