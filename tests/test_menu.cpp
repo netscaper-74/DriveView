@@ -1,4 +1,4 @@
-// Every page of the menu in both languages, without a game: nothing cut, values and LoronsoDev's switches work.
+// Every page of the menu in both languages, without a game: nothing cut, values and the switches of LoronsoDev's mods work.
 //   test_menu <folder>   also leaves pictures of the pages there
 #include "mods.h"
 #include "ui.h"
@@ -65,11 +65,11 @@ int wmain(int argc, wchar_t** argv) {
     resetSettings();
     CHECK(g_settings.viewCar == VIEW_GAME && g_settings.lookCar == 12);
 
-    // The pictures: as in the game, with the four mods.
+    // The pictures: as in the game, with the three mods.
     g_gameState = GAME_READY;
     g_cameraHooked = true;
-    for (const wchar_t* m : {L"AutoIndicators", L"ImmersiveLights", L"RadioVolume", L"RealisticDamage"}) put(dir + m + L".asi", "\r\nEnabled=1\r\n");
-    switchMod(g_plugins, L"RealisticDamage", false);
+    for (const wchar_t* m : {L"AutoIndicators", L"ImmersiveLights", L"RadioVolume"}) put(dir + m + L".asi", "\r\nEnabled=1\r\n");
+    switchMod(g_plugins, L"ImmersiveLights", false);
     for (int lang = 1; lang <= kLanguageCount; lang++) {
         g_settings.language = lang;
         for (int page = 0; page < P_COUNT; page++) {
@@ -84,7 +84,7 @@ int wmain(int argc, wchar_t** argv) {
             }
             SIZE s;
             HBITMAP b = previewPage(page, min(page == P_MAIN ? 0 : 1, rows - 1), 1.5f, s);
-            static const wchar_t* const names[P_COUNT] = {L"main", L"corners", L"fov", L"view", L"mods", L"options"};
+            static const wchar_t* const names[P_COUNT] = {L"main", L"corners", L"fov", L"view", L"car", L"options"};
             save(b, dir + names[page] + (lang == 1 ? L"-en.png" : L"-fr.png"));
             DeleteObject(b);
         }

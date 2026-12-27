@@ -1,4 +1,5 @@
 // The camera's arithmetic, without the game.
+#include "live.h"
 #include "view.h"
 #include <cstdio>
 #include <cstring>
@@ -46,6 +47,32 @@ int main() {
             if (k == 4) d.live = false;
             CHECK(run(c, d, t, 2).yaw == 0);
         }
+    }
+    {   // small corrections: nothing, and no jump when they grow into a corner
+        Tuning z = t; z.still = 0.15f; z.smooth = 5;
+        Camera c; Drive d = car; d.speed = 90;
+        float most = 0;
+        for (int i = 0; i < 600; i++) { d.steer = (i / 15) % 2 ? 0.12f : -0.12f; d.turning = d.steer * -40; most = std::fmax(most, std::fabs(c.step(d, z, 1 / 60.f).yaw)); }
+        CHECK(most == 0);
+        CHECK(beyond(0.15f, 0.15f) == 0 && beyond(0.2f, 0.15f) < 0.02f && std::fabs(beyond(-1, 0.15f) + 1) < 0.001f && beyond(0.5f, 0) < beyond(0.6f, 0));
+        d.steer = -1; d.turning = 35; CHECK(run(c, d, z, 3).yaw > 11);  // a real corner is still a corner
+    }
+    {   // quick left-rights: far calmer than without, and never faster than a glide
+        float widest[2] = {}, fastest[2] = {};
+        for (int k = 0; k < 2; k++) {
+            Tuning z = t; z.look = 20; z.lookFast = 7; z.lookBack = 6;
+            if (k) { z.still = 0.15f; z.smooth = 5; }
+            Camera c; Drive d = car; d.speed = 90;
+            float last = 0;
+            for (int i = 0; i < 900; i++) {  // half a second to each side
+                d.steer = (i / 30) % 2 ? 0.7f : -0.7f; d.turning = d.steer * -30;
+                const float y = c.step(d, z, 1 / 60.f).yaw;
+                if (i > 120) { widest[k] = std::fmax(widest[k], std::fabs(y)); fastest[k] = std::fmax(fastest[k], std::fabs(y - last) * 60); }
+                last = y;
+            }
+        }
+        printf("  left-right: %.1f degrees at %.0f degrees per second, was %.1f at %.0f\n", widest[1], fastest[1], widest[0], fastest[0]);
+        CHECK(widest[1] < widest[0] * 0.5f && fastest[1] <= 30.1f && fastest[1] < fastest[0] * 0.5f);
     }
     {   // the player looks to the side: the mod lets go, then comes back
         Camera c; Drive d = car; d.speed = 80; d.steer = -1; d.turning = 30;
@@ -125,6 +152,13 @@ int main() {
         // back in the car before it was over
         v.step(true, now, wanted, t0); v.step(false, now, wanted, t0 += 10); v.step(true, now, wanted, t0 += 10);
         CHECK(wanted == 2); v.step(false, now, wanted, t0 += 10); now = 0; v.step(false, now, wanted, t0 += 10); CHECK(wanted == -1);
+    }
+    {   // what the script has just said counts at once, at any moment of the clock
+        Live live; Drive d = car; int lost = 0;
+        CHECK(!live.read().live);  // nothing said yet
+        for (const DWORD t0 = GetTickCount(); GetTickCount() - t0 < 300;) { live.write(d); if (!live.read().live) lost++; }
+        CHECK(lost == 0);
+        Sleep(600); CHECK(!live.read().live);  // the script has stopped
     }
     printf("camera: %d checks, %d failed\n", g_all, g_bad);
     return g_bad != 0;

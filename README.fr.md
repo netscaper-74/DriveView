@@ -4,7 +4,7 @@
 
 **Regarde dans le virage.**
 
-Un petit plugin pour GTA VI sur PC. En première personne, la vue tourne un peu du côté où tu tournes, et tu vois mieux où tu vas. Il règle aussi le champ de vision et la vue à la première ou troisième personne, et il active ou coupe les mods de LoronsoDev, le tout dans un seul menu en jeu.
+Un petit plugin pour GTA VI sur PC. En première personne, la vue tourne un peu du côté où tu tournes, et tu vois mieux où tu vas. Il règle aussi le champ de vision et la vue à la première ou troisième personne, et il active ou coupe les clignotants, les feux stop et le volume de la radio, le tout dans un seul menu en jeu.
 
 **[Télécharger](https://github.com/netscaper-74/DriveView/releases/latest)** · [English](README.md)
 
@@ -14,11 +14,11 @@ Un petit plugin pour GTA VI sur PC. En première personne, la vue tourne un peu 
 
 ![Menu principal](docs/main-fr.png)
 
-- **Virages.** En première personne, la vue tourne vers le virage avec ton volant et la voiture. Elle te laisse la main quand tu touches le stick droit, vises, regardes derrière, te gares ou recules.
+- **Virages.** En première personne, la vue tourne vers le virage avec ton volant et la voiture. Les gauche-droite rapides sont adoucis et les petites corrections ignorées. Elle te laisse la main quand tu touches le stick droit, vises, regardes derrière, te gares ou recules.
 - **Champ de vision.** Des réglages séparés à pied et en conduite, en première et troisième personne, et une vue qui s'élargit avec la vitesse.
 - **Première ou troisième personne.** Choisie dans le menu, à pied, en voiture et à moto. Au départ, troisième personne partout, et le **F7** du launcher marche toujours. Rien ne change la vue tout seul.
 - **Freinage et moto.** La vue plonge un peu quand tu freines. À moto, l'horizon peut rester droit. Les deux se coupent.
-- **Mods de LoronsoDev.** Auto Indicators, Immersive Lights, Radio Volume et Realistic Damage, activés ou coupés sans quitter le jeu.
+- **Voiture.** Clignotants automatiques, feux stop à l'arrêt et volume de la radio, activés ou coupés sans quitter le jeu. Ce sont les [mods de LoronsoDev](#voiture).
 - **Désactivé, Léger, Normal, Fort**, ou tes propres réglages.
 
 ## Il te faut
@@ -57,6 +57,8 @@ Tant que le menu est ouvert, rien de ce que tu presses n'arrive au jeu. La touch
 
 ![Virages](docs/corners-fr.png)
 
+Si la vue bouge trop pour toi, monte d'abord **Douceur**, puis baisse **En voiture**. La **Zone morte**, c'est de combien tu peux tourner le volant avant que la vue suive.
+
 ### Champ de vision
 
 ![Champ de vision](docs/fov-fr.png)
@@ -65,13 +67,13 @@ Tant que le menu est ouvert, rien de ce que tu presses n'arrive au jeu. La touch
 
 ![Vue](docs/view-fr.png)
 
-### Mods de LoronsoDev
+### Voiture
 
-![Mods de LoronsoDev](docs/mods-fr.png)
+![Voiture](docs/car-fr.png)
 
-Ces quatre mods sont faits par [LoronsoDev](https://github.com/LoronsoDev/gta6-vise-mods), à qui reviennent le mérite et nos remerciements. **Ils ne sont pas inclus ici** : installe-les d'abord. DriveView écrit seulement la ligne `Enabled` de leurs propres fichiers de réglages, et ils suivent en deux secondes.
+Derrière cette page, il y a trois mods faits par [LoronsoDev](https://github.com/LoronsoDev/gta6-vise-mods), leur développeur d'origine, à qui reviennent le mérite et nos remerciements : Auto Indicators, Immersive Lights et Radio Volume. **Ils ne sont pas inclus ici** : installe-les d'abord. DriveView écrit seulement la ligne `Enabled` de leurs propres fichiers de réglages, et ils suivent en deux secondes.
 
-- **Pas installé** : le mod n'est pas dans ce launcher.
+- **Pas installé** : ce mod n'est pas dans ce launcher.
 - **Toujours actif** : cette version du mod n'a pas d'interrupteur. C'est le cas de Radio Volume 1.0.1 et plus ancien.
 
 ## Fichier de réglages
@@ -97,6 +99,7 @@ Supprime `DriveView.asi` et le dossier `DriveView` à côté.
 - **F6 ne fait rien.** Regarde `DriveView.log`. Pas de fichier : le plugin n'est pas chargé, vérifie le dossier. Si un autre outil utilise F6, change la touche dans Options du menu.
 - **Le menu dit « Caméra indisponible » ou « Version du jeu non prise en charge ».** Le jeu n'est pas la version que le mod connaît. Dans ce cas, rien n'est changé.
 - **La vue tourne trop ou pas assez.** Caméra de conduite > Léger ou Fort, ou Regard dans les virages pour chaque valeur.
+- **Ça donne mal au cœur.** Monte Douceur et Zone morte, et coupe le mouvement de tête au freinage.
 - **Quelque chose cloche.** Caméra de conduite > Désactivé, puis ouvre une Issue avec `DriveView.log`.
 
 ## Alerte antivirus
@@ -113,7 +116,7 @@ DriveView est libre et gratuit. Tu peux l'utiliser, le modifier, le reprendre da
 
 ## Merci
 
-- **LoronsoDev**, pour les quatre mods que le menu active et coupe
+- **LoronsoDev**, pour Auto Indicators, Immersive Lights et Radio Volume, que la page Voiture active et coupe
 - **letilav0** pour [VISE](https://github.com/letilav0/VISE), et **ViceHook**
 - **benzobak83** pour GTA6Wheel, **ACDevkit** pour Kerosene et **ChuangHoward902** pour first-person-native : leur travail ouvert montre comment atteindre les fonctions des véhicules et la vue du jeu
 - **Tsuda Kageyu** pour [MinHook](https://github.com/TsudaKageyu/minhook)

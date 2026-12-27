@@ -9,14 +9,15 @@ struct Live {
     void write(const Drive& d) {
         flags = (d.live ? 1 : 0) | (d.vehicle ? 2 : 0) | (d.bike ? 4 : 0) | (d.first ? 8 : 0) | (d.busy ? 16 : 0);
         steer = d.steer; speed = d.speed; turning = d.turning; pushing = d.pushing; glance = d.glance;
-        at = GetTickCount() | 1;
+        at = GetTickCount();
     }
     Drive read() const {
         Drive d;
         const int f = flags;
         d.vehicle = f & 2; d.bike = f & 4; d.first = f & 8; d.busy = f & 16;
         // Paused, loading or unloaded: the script does not run, so what it last said no longer counts.
-        d.live = (f & 1) && at && GetTickCount() - at < 400;
+        // Signed: the script may write between the two, and then it is newer than now.
+        d.live = (f & 1) && (LONG)(GetTickCount() - at) < 400;
         d.steer = steer; d.speed = speed; d.turning = turning; d.pushing = pushing; d.glance = glance;
         return d;
     }

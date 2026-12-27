@@ -18,11 +18,12 @@ inline float smoothstep(float a, float b, float v) {
 // Moves towards a target without ever jumping nor swinging past it. A bigger pace is quicker.
 struct Follow {
     float at = 0, speed = 0;
-    void step(float target, float pace, float dt) {
+    void step(float target, float pace, float dt, float most = 1e6f) {  // most: units per second
         const float x = pace * dt, e = 1.f / (1.f + x + 0.48f * x * x + 0.235f * x * x * x);
         const float off = at - target, t = (speed + pace * off) * dt;
         speed = (speed - pace * t) * e;
-        const float next = target + (off + t) * e;
+        const float next = clampf(target + (off + t) * e, at - most * dt, at + most * dt);
+        speed = clampf(speed, -most, most);
         if ((target - at > 0) == (next > target)) { at = target; speed = 0; }  // arrived
         else at = next;
     }
@@ -44,6 +45,8 @@ struct Tuning {
     float look = 0;              // the most the camera turns, for this vehicle
     float lookFast = 5, lookBack = 5;   // 1 .. 10
     float lookFrom = 10;         // km/h
+    float still = 0;             // dead zone, 0 .. 1
+    float smooth = 0;            // 0 .. 10
     float fov = 0;               // for this view
     float fovSpeed = 0, fovSpeedAt = 180;
     bool fovSpeedThird = true;
@@ -62,8 +65,15 @@ inline float cornerOf(const Drive& d) {
     return clampf(-0.6f * clampf(s, -1.f, 1.f) + 0.6f * clampf(d.turning / 40.f, -1.f, 1.f), -1.f, 1.f);
 }
 
+// Small corrections do nothing, and past them the view starts from rest instead of catching up at once.
+inline float beyond(float corner, float still) {
+    const float x = (std::fabs(corner) - still) / (1.f - still);
+    return x <= 0 ? 0.f : std::copysign(x * x * 1.25f / (x + 0.25f), corner);
+}
+
 struct Camera {
     Follow yaw, nod, base, faster, level;
+    float corner = 0;
     bool wasFirst = false;
 
     Shift step(const Drive& d, const Tuning& t, float dt) {
@@ -71,13 +81,16 @@ struct Camera {
         const bool inside = d.live && d.vehicle && d.first;
         const float forward = d.speed > 0 ? d.speed : 0.f;
 
-        float look = 0;
+        float look = 0, most = 120;  // degrees per second
         if (inside && !d.busy) {
-            look = t.look * cornerOf(d) * smoothstep(t.lookFrom, t.lookFrom + 35.f, forward);
+            // Averaged over a moment, a quick left-right cancels itself out while a real corner stays.
+            corner += (cornerOf(d) - corner) * (t.smooth > 0 ? 1.f - std::exp(-dt / (0.06f * t.smooth)) : 1.f);
+            look = t.look * beyond(corner, t.still) * smoothstep(t.lookFrom, t.lookFrom + 35.f, forward);
             look *= 1.f - smoothstep(12.f, 35.f, std::fabs(d.glance));  // the player looks elsewhere: let them
-        }
+            if (std::fabs(d.glance) < 12.f) most = 90.f / (1.f + 0.4f * t.smooth);
+        } else corner = 0;
         const bool out = std::fabs(look) > std::fabs(yaw.at) && look * yaw.at >= 0;
-        yaw.step(look, paceOf(out ? t.lookFast : t.lookBack), dt);
+        yaw.step(look, paceOf(out ? t.lookFast : t.lookBack), dt, most);
 
         nod.step(inside && !d.busy ? t.nod * clampf(d.pushing / 9.f, -1.f, 1.f) : 0.f, 6.f, dt);
         level.step(inside && d.bike && !d.busy ? t.horizon : 0.f, 6.f, dt);

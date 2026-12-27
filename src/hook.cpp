@@ -32,6 +32,8 @@ static Tuning tuningFor(const Drive& d) {
     t.lookFast = (float)s.lookFast;
     t.lookBack = (float)s.lookBack;
     t.lookFrom = (float)s.lookFrom;
+    t.still = s.lookStill / 100.f;
+    t.smooth = (float)s.lookSmooth;
     t.fov = (float)(d.vehicle ? (d.first ? s.fovCarFirst : s.fovCarThird) : (d.first ? s.fovFootFirst : s.fovFootThird));
     t.fovSpeed = (float)s.fovSpeed;
     t.fovSpeedAt = (float)s.fovSpeedAt;

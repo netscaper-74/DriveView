@@ -4,7 +4,7 @@
 
 **See into the corner.**
 
-A small plugin for GTA VI on PC. In first person, the view turns a little to the side you turn to, so you see where you are going. It also sets the field of view, the first or third person view, and switches LoronsoDev's mods on and off, all from one menu in the game.
+A small plugin for GTA VI on PC. In first person, the view turns a little to the side you turn to, so you see where you are going. It also sets the field of view, the first or third person view, and switches the indicators, brake lights and radio volume on and off, all from one menu in the game.
 
 **[Download](https://github.com/netscaper-74/DriveView/releases/latest)** · [Français](README.fr.md)
 
@@ -14,11 +14,11 @@ A small plugin for GTA VI on PC. In first person, the view turns a little to the
 
 ![Main menu](docs/main-en.png)
 
-- **Corners.** In first person, the view turns towards the corner with your steering and the car. It lets go when you use the right stick, aim, look behind, park or reverse.
+- **Corners.** In first person, the view turns towards the corner with your steering and the car. Quick left-rights are smoothed out and small corrections ignored. It lets go when you use the right stick, aim, look behind, park or reverse.
 - **Field of view.** Separate settings on foot and driving, in first and third person, and wider with speed.
 - **First or third person.** Chosen in the menu, on foot, in a car and on a motorcycle. Third person everywhere to begin with, and the launcher's **F7** keeps working. Nothing changes the view by itself.
 - **Braking and motorcycles.** The view dips a little when you brake. On a motorcycle the horizon can stay level. Both can be switched off.
-- **LoronsoDev's mods.** Auto Indicators, Immersive Lights, Radio Volume and Realistic Damage, on or off without leaving the game.
+- **Car.** Automatic indicators, brake lights when stopped and radio volume, on or off without leaving the game. These are [LoronsoDev's mods](#car).
 - **Off, Light, Normal, Strong**, or your own settings.
 
 ## Requirements
@@ -57,6 +57,8 @@ While the menu is open, nothing you press reaches the game. The key, the size an
 
 ![Corners](docs/corners-en.png)
 
+If the view moves too much for you, raise **Smoothness** first, then lower **In a car**. **Dead zone** is how much you can steer before the view follows.
+
 ### Field of view
 
 ![Field of view](docs/fov-en.png)
@@ -65,13 +67,13 @@ While the menu is open, nothing you press reaches the game. The key, the size an
 
 ![View](docs/view-en.png)
 
-### LoronsoDev's mods
+### Car
 
-![LoronsoDev's mods](docs/mods-en.png)
+![Car](docs/car-en.png)
 
-These four mods are made by [LoronsoDev](https://github.com/LoronsoDev/gta6-vise-mods), who deserves the credit and our thanks. **They are not included here**: install them first. DriveView only writes the `Enabled` line of their own settings files, and they follow within two seconds.
+Behind this page are three mods made by [LoronsoDev](https://github.com/LoronsoDev/gta6-vise-mods), who is their original developer and deserves the credit and our thanks: Auto Indicators, Immersive Lights and Radio Volume. **They are not included here**: install them first. DriveView only writes the `Enabled` line of their own settings files, and they follow within two seconds.
 
-- **Not installed**: the mod is not in this launcher.
+- **Not installed**: that mod is not in this launcher.
 - **Always on**: this version of the mod has no switch. That is the case of Radio Volume 1.0.1 and older.
 
 ## Settings file
@@ -97,6 +99,7 @@ Delete `DriveView.asi` and the `DriveView` folder beside it.
 - **F6 does nothing.** Look at `DriveView.log`. No file: the plugin is not loaded, check the folder. If another tool uses F6, change the key in Menu options.
 - **The menu says "Camera not available" or "Game version not supported".** The game is not the version the mod knows. Nothing is changed in that case.
 - **The view turns too much or too little.** Driving camera > Light or Strong, or Looking into corners for each value.
+- **It makes you feel sick.** Raise Smoothness and Dead zone, and switch off the head movement when braking.
 - **Something looks wrong.** Driving camera > Off, then open an issue with `DriveView.log`.
 
 ## Antivirus warnings
@@ -129,7 +132,7 @@ DriveView is free and open. Use it, change it, build it into your own mod and sh
 
 ## Thanks
 
-- **LoronsoDev**, for the four mods the menu switches on and off
+- **LoronsoDev**, for Auto Indicators, Immersive Lights and Radio Volume, which the Car page switches on and off
 - **letilav0** for [VISE](https://github.com/letilav0/VISE), and **ViceHook**
 - **benzobak83** for GTA6Wheel, **ACDevkit** for Kerosene and **ChuangHoward902** for first-person-native: their open work shows how the game's vehicle functions and its view are reached
 - **Tsuda Kageyu** for [MinHook](https://github.com/TsudaKageyu/minhook)

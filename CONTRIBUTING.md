@@ -16,7 +16,7 @@ Everyone is welcome, in English or French.
 | `src/camera.h` | The camera's arithmetic, without the game |
 | `src/hook.cpp` | The one place where the picture is changed |
 | `src/game.cpp`, `src/view.h` | Reads how you drive, keeps the chosen view |
-| `src/mods.h` | LoronsoDev's mods on and off |
+| `src/mods.h` | The Car page: LoronsoDev's mods on and off |
 | `src/filters.cpp`, `src/pads.h` | Keyboard, mouse and controller while the menu is open |
 | `src/menu.cpp`, `src/ui.cpp` | The menu and its drawing |
 | `src/text.cpp`, `src/lang` | The languages |

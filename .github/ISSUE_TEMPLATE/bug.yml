@@ -1,5 +1,5 @@
 name: Something does not work / Quelque chose ne marche pas
-description: Camera, field of view, view, menu, LoronsoDev's mods
+description: Camera, field of view, view, menu, Car page
 body:
   - type: textarea
     id: what

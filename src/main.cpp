@@ -19,6 +19,8 @@ const Field kFields[] = {
     {L"LookFast", &Settings::lookFast, 1, 10, 5},
     {L"LookBack", &Settings::lookBack, 1, 10, 5},
     {L"LookFromKmh", &Settings::lookFrom, 0, 80, 10},
+    {L"DeadZone", &Settings::lookStill, 0, 50, 15},
+    {L"Smoothness", &Settings::lookSmooth, 0, 10, 5},
     {L"FovCarFirst", &Settings::fovCarFirst, -10, 50, 0},
     {L"FovCarThird", &Settings::fovCarThird, -10, 50, 0},
     {L"FovFootFirst", &Settings::fovFootFirst, -10, 50, 0},

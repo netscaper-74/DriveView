@@ -58,7 +58,6 @@ static const KnownMod kMods[] = {
     {L"AutoIndicators", T_INDICATORS, T_INDICATORS_H},
     {L"ImmersiveLights", T_LIGHTS, T_LIGHTS_H},
     {L"RadioVolume", T_VOLUME, T_VOLUME_H},
-    {L"RealisticDamage", T_DAMAGE, T_DAMAGE_H},
 };
 static ModState g_mods[ARRAYSIZE(kMods)];  // read when the page opens
 static void readMods() { for (size_t k = 0; k < ARRAYSIZE(kMods); k++) g_mods[k] = modState(g_plugins, kMods[k].name); }
@@ -125,6 +124,8 @@ static void build() {
             addLook(T_BIKE, T_BIKE_H, s.lookBike);
             addValue(T_FAST, T_FAST_H, s.lookFast, 1, 10, 1, format(L"%d", (int)s.lookFast));
             addValue(T_BACK, T_BACK_H, s.lookBack, 1, 10, 1, format(L"%d", (int)s.lookBack));
+            addValue(T_SMOOTH, T_SMOOTH_H, s.lookSmooth, 0, 10, 1, s.lookSmooth ? format(L"%d", (int)s.lookSmooth) : tr(T_OFF));
+            addValue(T_STILL, T_STILL_H, s.lookStill, 0, 50, 5, s.lookStill ? format(L"%d %%", (int)s.lookStill) : tr(T_OFF));
             addValue(T_FROM, T_FROM_H, s.lookFrom, 0, 80, 5, format(L"%d km/h", (int)s.lookFrom));
             addValue(T_NOD, T_NOD_H, s.nod, 0, 10, 1, s.nod ? format(L"%.1f°", s.nod * 0.5) : tr(T_OFF)).row.gap = true;
             addValue(T_HORIZON, T_HORIZON_H, s.horizon, 0, 100, 10, format(L"%d %%", (int)s.horizon));

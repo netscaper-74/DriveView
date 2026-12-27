@@ -42,7 +42,7 @@ struct Entity {  // 16 bytes in this game
 // goes on without it.
 static bool call(Native& n, const uint64_t* args, int count, uint64_t (&r)[4]) {
     memset(r, 0, sizeof(r));
-    if (n.silent && GetTickCount() - n.silent < 2000) return false;
+    if (n.silent && (LONG)(GetTickCount() - n.silent) < 2000) return false;
     if (g_host->call(n.hash, args, count, r)) {
         if (n.silent) logLine("game: %s answers again", n.name);
         n.silent = 0;

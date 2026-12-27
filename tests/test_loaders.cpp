@@ -3,6 +3,7 @@
 //
 // The pretend game is the player's own copy, laid out in memory as Windows would but never run, except for the few
 // instructions around the call the mod changes. Its answers (where the car is, how it steers) come from here.
+#include "camera.h"
 #include "fake.h"
 #include <vise.h>
 #include <algorithm>
@@ -135,11 +136,12 @@ static Enter makeEnter() {
 static Enter g_enter;
 alignas(16) static uint8_t g_viewport[0x1000], g_frame[0x100];
 static const float kStraight[12] = {1, 0, 0, 5, 0, 1, 0, 6, 0, 0, 1, 7};
-static float g_turnedLeft, g_fov;
+static float g_turnedLeft, g_fov, g_shake;  // g_shake: how much the FOV moved in the last half second
 
 // Draws for a while and keeps what the picture was made from at the end.
 static void drive(float forSeconds) {
     const double end = seconds() + forSeconds;
+    float low = 1000, high = 0;
     while (seconds() < end) {
         memcpy(g_frame, kStraight, 48);
         const float fov = 43;
@@ -149,8 +151,10 @@ static void drive(float forSeconds) {
         float after;
         memcpy(&after, g_frame + 0x50, 4);
         if (memcmp(g_frame, kStraight, 48) || after != 43) { CHECK(!"the game's own camera was not put back"); return; }
+        if (seconds() > end - 0.5) { low = std::min(low, g_seen.fov); high = std::max(high, g_seen.fov); }
         Sleep(7);
     }
+    g_shake = high - low;
     CHECK(g_seen.viewport == g_viewport);
     g_turnedLeft = std::atan2(-g_seen.basis[4], g_seen.basis[5]) * 57.29578f;
     g_fov = g_seen.fov;
@@ -241,6 +245,15 @@ int wmain(int argc, wchar_t** argv) {
     drive(0.7f);
     CHECK(wanted == 2);
     now = 2; w.first = true;
+
+    // The FOV chosen is the one seen, and it does not shake.
+    drive(2.5f);
+    printf("  standing:   fov %.2f, moving by %.2f\n", g_fov, g_shake);
+    CHECK(std::fabs(g_fov - extra - dv::widerBy(43, 5)) < 0.05f && g_shake < 0.05f);
+    w.speed = 80;
+    drive(4.f);
+    printf("  at 80 km/h: fov %.2f, moving by %.2f\n", g_fov, g_shake);
+    CHECK(std::fabs(g_fov - extra - dv::widerBy(43, 5 + 8 * dv::smoothstep(30, 180, 80))) < 0.05f && g_shake < 0.05f);
 
     // A left bend at 80 km/h, then a right one.
     w.speed = 80; w.turning = 25; w.steer = -0.6f;

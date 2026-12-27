@@ -27,6 +27,7 @@ enum View : int { VIEW_GAME = 0, VIEW_FIRST = 1 };
 // Every setting is a small number, described once in kFields (main.cpp).
 struct Settings {
     std::atomic<int> lookCar, lookBike, lookFast, lookBack, lookFrom;               // the camera turns into corners
+    std::atomic<int> lookStill, lookSmooth;                                         // ... not for small corrections, calmly
     std::atomic<int> fovCarFirst, fovCarThird, fovFootFirst, fovFootThird;          // degrees added to the game's
     std::atomic<int> fovSpeed, fovSpeedAt, fovSpeedThird;                           // ... more with speed
     std::atomic<int> nod, horizon;                                                  // braking, motorcycles
