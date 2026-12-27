@@ -1,0 +1,129 @@
+![DriveView : regarde dans le virage](docs/cover-fr.png)
+
+# DriveView
+
+**Regarde dans le virage.**
+
+Un petit plugin pour GTA VI sur PC. En première personne, la vue tourne un peu du côté où tu tournes, et tu vois mieux où tu vas. Il règle aussi le champ de vision et la vue à la première ou troisième personne, et il active ou coupe les mods de LoronsoDev, le tout dans un seul menu en jeu.
+
+**[Télécharger](https://github.com/netscaper-74/DriveView/releases/latest)** · [English](README.md)
+
+> Première version (0.1.0). Regarde [ce qui a été testé](#ce-qui-a-été-testé) avant de l'installer.
+
+## Ce que ça fait
+
+![Menu principal](docs/main-fr.png)
+
+- **Virages.** En première personne, la vue tourne vers le virage avec ton volant et la voiture. Elle te laisse la main quand tu touches le stick droit, vises, regardes derrière, te gares ou recules.
+- **Champ de vision.** Des réglages séparés à pied et en conduite, en première et troisième personne, et une vue qui s'élargit avec la vitesse.
+- **Première ou troisième personne.** Choisie dans le menu, à pied, en voiture et à moto. Au départ, troisième personne partout, et le **F7** du launcher marche toujours. Rien ne change la vue tout seul.
+- **Freinage et moto.** La vue plonge un peu quand tu freines. À moto, l'horizon peut rester droit. Les deux se coupent.
+- **Mods de LoronsoDev.** Auto Indicators, Immersive Lights, Radio Volume et Realistic Damage, activés ou coupés sans quitter le jeu.
+- **Désactivé, Léger, Normal, Fort**, ou tes propres réglages.
+
+## Il te faut
+
+- Windows 10 ou 11, 64 bits
+- GTA VI 1.0.2.1. Avec une autre version, le menu s'ouvre mais la caméra reste celle du jeu
+- Un launcher avec le chargeur de mods VISE (Clancy, VODKA, Vodka Continued, LarpMoreBetter) ou avec ViceHook (Victory Bogdy)
+
+## Installer
+
+Ferme d'abord le jeu.
+
+**Avec VISE.** Extrais le zip dans le dossier qui contient `vise_core.dll`. Le fichier doit se retrouver dans `plugins\DriveView.asi`.
+
+| Launcher | Dossier |
+|---|---|
+| Clancy | `mods\vise` |
+| VODKA, Vodka Continued | le dossier du launcher |
+| LarpMoreBetter | `bin`, ou glisse `DriveView.asi` dans son onglet **Mods** |
+
+**Avec ViceHook seulement.** Mets `DriveView.asi` dans le dossier `mods`, à côté de `ViceHook.dll`.
+
+## Utiliser
+
+| | Clavier | Manette |
+|---|---|---|
+| Ouvrir ou fermer le menu | **F6** | maintenir **L1 + R1**, puis **flèche du haut** (LB + RB sur Xbox) |
+| Bouger, changer | Flèches | Croix directionnelle ou stick gauche |
+| Choisir / retour | Entrée / Échap | A ou Croix / B ou Rond |
+
+Tant que le menu est ouvert, rien de ce que tu presses n'arrive au jeu. La touche, la taille et la langue sont dans **Options du menu**.
+
+**Laisse le champ de vision du launcher par défaut** : DriveView s'ajoute au sien, les deux s'additionneraient.
+
+### Virages
+
+![Virages](docs/corners-fr.png)
+
+### Champ de vision
+
+![Champ de vision](docs/fov-fr.png)
+
+### Première ou troisième personne
+
+![Vue](docs/view-fr.png)
+
+### Mods de LoronsoDev
+
+![Mods de LoronsoDev](docs/mods-fr.png)
+
+Ces quatre mods sont faits par [LoronsoDev](https://github.com/LoronsoDev/gta6-vise-mods), à qui reviennent le mérite et nos remerciements. **Ils ne sont pas inclus ici** : installe-les d'abord. DriveView écrit seulement la ligne `Enabled` de leurs propres fichiers de réglages, et ils suivent en deux secondes.
+
+- **Pas installé** : le mod n'est pas dans ce launcher.
+- **Toujours actif** : cette version du mod n'a pas d'interrupteur. C'est le cas de Radio Volume 1.0.1 et plus ancien.
+
+## Fichier de réglages
+
+`DriveView\DriveView.ini`, à côté du plugin. Au même endroit, `DriveView.log` note ce que le mod a trouvé et, pendant que tu conduis, ce que la caméra a fait. Il ne contient jamais ce que tu tapes.
+
+## Désinstaller
+
+Supprime `DriveView.asi` et le dossier `DriveView` à côté.
+
+## Ce qui a été testé
+
+| | |
+|---|---|
+| Clancy 2.1.0 | En jeu : il se charge à côté de ForceInput, le menu s'ouvre, la caméra démarre. **Virages, champ de vision et vues pas encore essayés en conduisant** |
+| VODKA, Vodka Continued, LarpMoreBetter | Même chargeur de mods, **pas encore en jeu** |
+| Victory Bogdy | Démarré comme le fait ViceHook, hors du jeu. **Pas encore en jeu** |
+| VODKA RDNA | **Pas essayé** |
+| Hors du jeu | Les calculs de la caméra, toutes les pages du menu, et le plugin fini dans un faux jeu qui prend des virages, freine, se met en pause et descend de voiture |
+
+## En cas de problème
+
+- **F6 ne fait rien.** Regarde `DriveView.log`. Pas de fichier : le plugin n'est pas chargé, vérifie le dossier. Si un autre outil utilise F6, change la touche dans Options du menu.
+- **Le menu dit « Caméra indisponible » ou « Version du jeu non prise en charge ».** Le jeu n'est pas la version que le mod connaît. Dans ce cas, rien n'est changé.
+- **La vue tourne trop ou pas assez.** Caméra de conduite > Léger ou Fort, ou Regard dans les virages pour chaque valeur.
+- **Quelque chose cloche.** Caméra de conduite > Désactivé, puis ouvre une Issue avec `DriveView.log`.
+
+## Alerte antivirus
+
+DriveView tourne à l'intérieur du jeu, y lit le clavier et la manette pour son menu, et n'est pas signé. Un antivirus peut donc réagir. Le code est ici, les versions sont fabriquées par GitHub à partir de lui, et `SHA256SUMS.txt` permet de vérifier ton téléchargement.
+
+**Vie privée.** Aucun accès au réseau, aucune touche enregistrée.
+
+## Open source, pour tout le monde
+
+DriveView est libre et gratuit. Tu peux l'utiliser, le modifier, le reprendre dans ton propre mod et le redistribuer, sans demander la permission. La seule condition est de garder le texte de la licence avec le code. Idées, corrections et retours sont les bienvenus : voir [CONTRIBUTING.md](CONTRIBUTING.md). Le fonctionnement et la compilation sont expliqués dans le [README anglais](README.md#how-it-works).
+
+**Fait avec une IA.** Le code, les tests et cette page ont été écrits surtout par [Claude](https://claude.com/claude-code), l'IA d'Anthropic. L'idée, les choix et les essais en jeu viennent d'un joueur qui ne voyait pas dans les virages. Anthropic n'a pas participé au projet et ne le cautionne pas.
+
+## Merci
+
+- **LoronsoDev**, pour les quatre mods que le menu active et coupe
+- **letilav0** pour [VISE](https://github.com/letilav0/VISE), et **ViceHook**
+- **benzobak83** pour GTA6Wheel, **ACDevkit** pour Kerosene et **ChuangHoward902** pour first-person-native : leur travail ouvert montre comment atteindre les fonctions des véhicules et la vue du jeu
+- **Tsuda Kageyu** pour [MinHook](https://github.com/TsudaKageyu/minhook)
+
+## Ce qu'il n'y a pas dedans
+
+Aucun fichier du jeu ni du launcher, aucune image prise chez eux. DriveView ne télécharge pas et ne débloque pas le jeu. Il est gratuit et prévu pour le solo uniquement. Ne l'utilise pas en ligne.
+
+## Licence
+
+[MIT](LICENSE). Contient MinHook et l'en-tête des plugins de VISE : voir [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
+
+Projet de fan non officiel, sans lien avec Rockstar Games, Take-Two, Sony, Microsoft ou les launchers cités.

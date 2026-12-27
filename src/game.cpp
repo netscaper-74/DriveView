@@ -1,0 +1,216 @@
+// DriveView - the script that runs in the game, once per frame: reads how the player drives, keeps the chosen view.
+//
+// The functions of the game are called by their hash, as every mod does. Where they come from:
+//   - which ones, and how: VISE's documentation, LoronsoDev's mods and benzobak83's GTA6Wheel (all MIT)
+//   - the view that the game remembers as "requested": VISE Menu, after ACDevkit's Kerosene and
+//     ChuangHoward902's first-person-native (all MIT)
+#include "live.h"
+#include "view.h"
+#include <cstring>
+
+namespace dv {
+
+std::atomic<int> g_gameState{GAME_WAITING};
+static std::atomic<bool> g_stop{false};
+static const Host* g_host;
+static uint8_t* g_image;
+
+// ---------------------------------------------------------------- the game's functions
+
+struct Native { uint64_t hash; const char* name; DWORD silent = 0; bool said = false; };
+static Native
+    nPlayer{0x6471F11FF69D8A77, "PLAYER_PED_ID"}, nInside{0xE2DA35F466854298, "IS_PED_IN_ANY_VEHICLE"},
+    nVehicle{0xE5D157829F6B52FE, "GET_VEHICLE_PED_IS_USING"}, nExists{0xD1F0E9882BD42914, "DOES_ENTITY_EXIST"},
+    nSeat{0x8F49AC9944BF22DD, "GET_PED_IN_VEHICLE_SEAT"}, nClass{0xB9A1D69F41F0839E, "GET_VEHICLE_CLASS"},
+    nForward{0xA44F6468DBED263F, "GET_ENTITY_FORWARD_VECTOR"}, nVelocity{0x95BE623A0D24F67E, "GET_ENTITY_SPEED_VECTOR"},
+    nInput{0x2FB102F52A8CC950, "TRY_GET_VEHICLE_CONTROL_INPUT_VALUE"},
+    nPause{0x720E1FEEB8C2F549, "_GET_PAUSE_STATE_FLAGS"}, nLoading{0x6F9A64F38E2B40A7, "GET_IS_LOADING_SCREEN_ACTIVE"},
+    nSwitch{0xAD6886E212DF34E0, "IS_PLAYER_SWITCH_IN_PROGRESS"}, nCutscene{0x5729033625EDA6F2, "_IS_CUTSCENE_PLAYING"},
+    nCamera{0xB7CB1BED799F158E, "IS_GAMEPLAY_CAM_RENDERING"}, nFirst{0xE391F2AC5DB3E2CB, "IS_FIRST_PERSON_CAMERA_ACTIVE"},
+    nBehind{0x02FB2A5D701F2DB0, "IS_GAMEPLAY_CAM_LOOKING_BEHIND"}, nAim{0x46F61F889670BA90, "IS_AIM_CAM_ACTIVE"},
+    nGlance{0xFB7667553B540AC9, "GET_GAMEPLAY_CAM_RELATIVE_HEADING"};
+constexpr uint32_t kSteering = 0x74D5E091;
+constexpr int kMotorcycle = 8, kBicycle = 13;
+
+struct Entity {  // 16 bytes in this game
+    uint64_t a = 0, b = 0;
+    bool any() const { return a || b; }
+    bool operator==(const Entity& o) const { return a == o.a && b == o.b; }
+};
+
+// One that fails is left alone for two seconds, then tried again: the game may only be loading. The rest of the mod
+// goes on without it.
+static bool call(Native& n, const uint64_t* args, int count, uint64_t (&r)[4]) {
+    memset(r, 0, sizeof(r));
+    if (n.silent && GetTickCount() - n.silent < 2000) return false;
+    if (g_host->call(n.hash, args, count, r)) {
+        if (n.silent) logLine("game: %s answers again", n.name);
+        n.silent = 0;
+        n.said = false;
+        return true;
+    }
+    n.silent = GetTickCount() | 1;
+    if (!n.said) logLine("game: %s does not answer", n.name);
+    n.said = true;
+    return false;
+}
+static bool yes(Native& n, const Entity* e = nullptr, int blanks = 0) {
+    uint64_t args[8] = {}, r[4];
+    int count = 0;
+    if (e) { args[0] = e->a; args[1] = e->b; count = 2; }
+    return call(n, args, count + blanks, r) && (r[0] & 0xFF);
+}
+static bool vec(Native& n, const Entity& e, int blanks, float (&v)[3]) {  // two cells: x and y, then z
+    const uint64_t args[4] = {e.a, e.b, 0, 0};
+    uint64_t r[4];
+    if (!call(n, args, 2 + blanks, r)) return false;
+    memcpy(v, r, sizeof(v));
+    return std::isfinite(v[0]) && std::isfinite(v[1]) && std::isfinite(v[2]);
+}
+
+// ---------------------------------------------------------------- the view the game is asked for
+
+// The game keeps the requested view in the same object as the current one, and goes to it by its own means, with
+// its own transitions. F7 of the launchers holds the current view directly: it still wins, whatever is asked here.
+constexpr uint32_t kViewObject = 0x05073C20, kViewTable = 0x065B7D70;
+static const uint8_t kViewCode[] = {0x48, 0x83, 0xEC, 0x28, 0xE8, 0xA7, 0x00, 0x00, 0x00, 0x84, 0xC0, 0x74, 0x09,
+                                    0x48, 0x83, 0xC4, 0x28, 0xE9, 0x0A, 0x00, 0x00, 0x00, 0x31, 0xC0};
+static bool g_viewKnown;
+
+static uint8_t* viewObject() {
+    if (!g_viewKnown) return nullptr;
+    uint8_t* const o = ((uint8_t * (*)())(g_image + kViewObject))();
+    if (!o || *(uint8_t**)o != g_image + kViewTable) return nullptr;
+    return o;
+}
+
+static ViewKeeper g_view;
+
+static void keepView(bool first, DWORD now) {
+    static bool said = false;
+    if (!first && !g_view.busy()) return;  // nothing asked, nothing to put back: the game is not even looked at
+    uint8_t* const o = viewObject();
+    if (!o) {
+        if (first && !said) { said = true; logLine("view: this game does not let the mod choose it"); }
+        return;
+    }
+    g_view.step(first, *(int32_t*)(o + kViewNow), *(int32_t*)(o + kViewWanted), now);
+}
+
+// ---------------------------------------------------------------- every frame
+
+static Drive look(DWORD now) {
+    static Entity lastVehicle;
+    static float lastHeading, lastSpeed, turning, pushing, lastSign = 1;
+    static SteeringSign sign;
+    static LARGE_INTEGER rate, last;
+
+    Drive d;
+    if (yes(nPause) || yes(nLoading) || yes(nSwitch) || yes(nCutscene)) return d;
+    uint64_t r[4];
+    if (!call(nPlayer, nullptr, 0, r)) return d;
+    const Entity ped{r[0], r[1]};
+    if (!ped.any()) return d;
+    d.live = yes(nCamera) || nCamera.silent;
+    d.first = yes(nFirst, nullptr, 3);
+    d.busy = yes(nBehind) || yes(nAim);
+    d.vehicle = yes(nInside, &ped, 3);
+
+    Entity vehicle;
+    if (d.vehicle) {
+        const uint64_t args[3] = {ped.a, ped.b, 0};
+        if (call(nVehicle, args, 3, r)) vehicle = {r[0], r[1]};
+        if (vehicle.any() && !yes(nExists, &vehicle)) vehicle = {};
+    }
+
+    LARGE_INTEGER ticks;
+    QueryPerformanceCounter(&ticks);
+    if (!rate.QuadPart) { QueryPerformanceFrequency(&rate); last = ticks; }
+    const float dt = clampf((float)((double)(ticks.QuadPart - last.QuadPart) / (double)rate.QuadPart), 0.f, 0.25f);
+    last = ticks;
+
+    if (!vehicle.any()) { lastVehicle = {}; return d; }
+    const uint64_t self[2] = {vehicle.a, vehicle.b};
+    if (call(nClass, self, 2, r)) { const int c = (int)r[0]; d.bike = c == kMotorcycle || c == kBicycle; }
+
+    float f[3], v[3];
+    if (!vec(nForward, vehicle, 0, f) || !vec(nVelocity, vehicle, 1, v)) return d;
+    d.speed = dot3(f, v) * 3.6f;
+    const float heading = std::atan2(f[1], f[0]) * kDeg;  // grows to the left
+    if (!(vehicle == lastVehicle) || dt <= 0.0005f) { lastVehicle = vehicle; turning = pushing = 0; }
+    else {
+        const float turned = std::remainder(heading - lastHeading, 360.f) / dt, pushed = (d.speed - lastSpeed) / 3.6f / dt;
+        const float keep = std::exp(-dt / 0.09f);
+        // A crash or a respawn is not a corner.
+        turning = keep * turning + (1 - keep) * clampf(turned, -200.f, 200.f);
+        pushing = keep * pushing + (1 - keep) * clampf(pushed, -14.f, 14.f);
+    }
+    lastHeading = heading; lastSpeed = d.speed;
+    d.turning = turning; d.pushing = pushing;
+
+    // The player's own steering, never a taxi driver's.
+    const uint64_t driverSeat[3] = {vehicle.a, vehicle.b, ~0ull};
+    if (call(nSeat, driverSeat, 3, r) && Entity{r[0], r[1]} == ped) {
+        uint64_t value = 0;
+        const uint64_t args[4] = {vehicle.a, vehicle.b, kSteering, (uint64_t)&value};
+        float s;
+        if (call(nInput, args, 4, r) && (r[0] & 0xFF)) {
+            memcpy(&s, &value, 4);
+            if (std::isfinite(s)) d.steer = clampf(s, -1.f, 1.f);
+        }
+        d.steer *= sign.learn(d.steer, d.turning, d.speed, dt);
+        if (sign.sign != lastSign) { lastSign = sign.sign; logLine("steering: the other way round in this game, corrected"); }
+    }
+    if (d.first && call(nGlance, nullptr, 0, r)) {
+        float g;
+        memcpy(&g, r, 4);
+        if (std::isfinite(g)) d.glance = g * kDeg;  // the game answers in radians, -pi .. pi
+    }
+    return d;
+}
+
+// Enough in the log to see from a report what the camera did, not enough to fill a disk.
+static void report(const Drive& d, DWORD now) {
+    static DWORD at = 0;
+    static int lines = 0, lastFirst = -1;
+    if (!d.live) return;
+    if (d.vehicle && (int)d.first != lastFirst) { lastFirst = d.first; logLine("view: %s person in a vehicle", d.first ? "first" : "third"); }
+    if (!d.vehicle || std::fabs(d.speed) < 15 || now - at < 4000 || lines >= 90) return;
+    at = now; lines++;
+    logLine("drive: %3.0f km/h, steering %+.2f, turning %+.0f deg/s, pushing %+.1f, glance %+.0f%s | camera %+.1f deg, fov %.1f -> %.1f",
+            d.speed, d.steer, d.turning, d.pushing, d.glance, d.busy ? " (busy)" : "", (float)g_live.shownYaw, (float)g_live.gameFov, (float)g_live.shownFov);
+}
+
+void scriptStop() {
+    g_stop = true;
+    g_live.write({});
+}
+
+void scriptMain(const Host& host, uint8_t* image) {
+    g_host = &host;
+    g_image = image;
+    g_stop = false;
+    g_viewKnown = !memcmp(image + kViewObject, kViewCode, sizeof(kViewCode));
+    if (!g_viewKnown) logLine("view: the game's code is not what the mod knows");
+    installCameraHook(image);
+    g_gameState = GAME_READY;
+    logLine("script: running, through %s", host.name);
+
+    bool wantedFirst = false;
+    DWORD changed = 0;
+    while (!g_stop) {
+        host.wait(0);
+        const DWORD now = GetTickCount();
+        const Drive d = look(now);
+        g_live.write(d);
+        if (!d.live) continue;
+        const Settings& s = g_settings;
+        const bool first = (d.vehicle ? (d.bike ? s.viewBike : s.viewCar) : s.viewFoot) == VIEW_FIRST;
+        if (first != wantedFirst) { wantedFirst = first; changed = now; }
+        if (now - changed >= 250) keepView(first, now);  // getting in or out settles first
+        report(d, now);
+    }
+    if (g_view.busy()) keepView(false, GetTickCount());
+}
+
+}  // namespace dv

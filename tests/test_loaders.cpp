@@ -1,0 +1,281 @@
+// The finished .asi, started the way each launcher does it, in a pretend game.
+//   test_loaders vise|vicehook <folder with DriveView.asi> <game_scarlett_master.exe>
+//
+// The pretend game is the player's own copy, laid out in memory as Windows would but never run, except for the few
+// instructions around the call the mod changes. Its answers (where the car is, how it steers) come from here.
+#include "fake.h"
+#include <vise.h>
+#include <algorithm>
+#include <atomic>
+#include <cmath>
+#include <cstdio>
+#include <string>
+#include <vector>
+
+static int g_bad, g_all;
+#define CHECK(what) do { g_all++; if (!(what)) { g_bad++; printf("FAILED line %d: %s\n", __LINE__, #what); } } while (0)
+
+// ---------------------------------------------------------------- the world
+
+static struct World {
+    std::atomic<bool> inside{false}, first{false}, paused{false}, behind{false}, driver{true};
+    std::atomic<float> speed{0}, turning{0}, steer{0}, glance{0};  // km/h, deg/s + left, + right, radians
+    std::atomic<int> kind{0};
+    std::atomic<int> asked{0};
+} w;
+static double seconds() {
+    LARGE_INTEGER a, b;
+    QueryPerformanceCounter(&a); QueryPerformanceFrequency(&b);
+    return (double)a.QuadPart / (double)b.QuadPart;
+}
+static float heading() {  // integrates the turning, only used by the script
+    static double last = seconds();
+    static float h = 0;
+    const double t = seconds();
+    h += w.turning * (float)(t - last);
+    last = t;
+    return h / 57.29578f;
+}
+static uint8_t* g_image;
+static uint8_t* g_view;  // the game's view object
+
+static void native(uint64_t id, const uint64_t* a, int n, uint64_t* r) {
+    w.asked++;
+    auto f = [&](int cell, float x, float y) { memcpy(&r[cell], &x, 4); memcpy((char*)&r[cell] + 4, &y, 4); };
+    static float at;
+    switch (id) {
+        case 0x6471F11FF69D8A77: r[0] = 10; r[1] = 11; break;                            // the player
+        case 0xE2DA35F466854298: CHECK(n == 5 && a[0] == 10 && a[1] == 11); r[0] = w.inside; break;
+        case 0xE5D157829F6B52FE: CHECK(n == 3); if (w.inside) { r[0] = 20; r[1] = 21; } break;
+        case 0xD1F0E9882BD42914: r[0] = 1; break;
+        case 0x8F49AC9944BF22DD: CHECK(n == 3 && a[0] == 20 && a[2] == ~0ull); r[0] = w.driver ? 10 : 30; r[1] = w.driver ? 11 : 31; break;
+        case 0xB9A1D69F41F0839E: CHECK(a[0] == 20 && a[1] == 21); r[0] = (uint64_t)(int)w.kind; break;
+        case 0xA44F6468DBED263F: at = heading(); f(0, std::cos(at), std::sin(at)); break;
+        case 0x95BE623A0D24F67E: { const float v = w.speed / 3.6f; f(0, v * std::cos(at), v * std::sin(at)); break; }
+        case 0x2FB102F52A8CC950: { CHECK(n == 4 && a[2] == 0x74D5E091 && a[3]); const float s = w.steer; if (a[3]) memcpy((void*)a[3], &s, 4); r[0] = 1; break; }
+        case 0x720E1FEEB8C2F549: r[0] = w.paused; break;
+        case 0x6F9A64F38E2B40A7: case 0xAD6886E212DF34E0: case 0x5729033625EDA6F2: case 0x46F61F889670BA90: break;
+        case 0xB7CB1BED799F158E: r[0] = 1; break;
+        case 0xE391F2AC5DB3E2CB: r[0] = w.first; break;
+        case 0x02FB2A5D701F2DB0: r[0] = w.behind; break;
+        case 0xFB7667553B540AC9: f(0, w.glance, 0); break;
+        default: CHECK(!"a function of the game nobody expected");
+    }
+}
+
+// ---------------------------------------------------------------- the game's code
+
+constexpr uint32_t kCall = 0x04A24896, kViewport = 0x00874E80;
+struct Seen { float basis[12]; float fov; void* viewport; } g_seen;
+static uint64_t realViewport(void* viewport, uint8_t* frame) {
+    memcpy(g_seen.basis, frame, 48);
+    memcpy(&g_seen.fov, frame + 0x50, 4);
+    g_seen.viewport = viewport;
+    return 77;
+}
+static std::atomic<int> g_launcherCalls{0};
+static uint64_t launcherFov(void* viewport, uint8_t* frame) {  // what Clancy does with the same call
+    g_launcherCalls++;
+    float v;
+    memcpy(&v, frame + 0x50, 4);
+    v += 1;
+    memcpy(frame + 0x50, &v, 4);
+    const uint64_t r = ((uint64_t(*)(void*, uint8_t*))(g_image + kViewport))(viewport, frame);
+    v -= 1;
+    memcpy(frame + 0x50, &v, 4);
+    return r;
+}
+static void jumpTo(uint8_t* at, void* to) {
+    at[0] = 0x48; at[1] = 0xB8; memcpy(at + 2, &to, 8); at[10] = 0xFF; at[11] = 0xE0;  // mov rax, to; jmp rax
+}
+
+static bool layOut(const wchar_t* file) {
+    HANDLE h = CreateFileW(file, GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING, 0, nullptr);
+    if (h == INVALID_HANDLE_VALUE) { printf("game not found: %ls\n", file); return false; }
+    std::vector<uint8_t> b(GetFileSize(h, nullptr));
+    DWORD got;
+    ReadFile(h, b.data(), (DWORD)b.size(), &got, nullptr);
+    CloseHandle(h);
+    const auto* nt = (const IMAGE_NT_HEADERS64*)(b.data() + ((const IMAGE_DOS_HEADER*)b.data())->e_lfanew);
+    g_image = (uint8_t*)VirtualAlloc(nullptr, nt->OptionalHeader.SizeOfImage, MEM_RESERVE | MEM_COMMIT, PAGE_EXECUTE_READWRITE);
+    if (!g_image) return false;
+    memcpy(g_image, b.data(), nt->OptionalHeader.SizeOfHeaders);
+    const IMAGE_SECTION_HEADER* s = IMAGE_FIRST_SECTION(nt);
+    for (int i = 0; i < nt->FileHeader.NumberOfSections; i++)
+        memcpy(g_image + s[i].VirtualAddress, b.data() + s[i].PointerToRawData, std::min<size_t>(s[i].SizeOfRawData, s[i].Misc.VirtualSize));
+
+    jumpTo(g_image + kViewport, (void*)realViewport);
+    // the object that holds the view: what the game's own search for it would return
+    g_view = (uint8_t*)VirtualAlloc(nullptr, 0x1000, MEM_COMMIT, PAGE_READWRITE);
+    void* const table = g_image + 0x065B7D70;
+    memcpy(g_view, &table, 8);
+    *(int32_t*)(g_view + 0xA8) = -1;
+    static const uint8_t yes[] = {0xB0, 0x01, 0xC3};
+    memcpy(g_image + 0x05073CD0, yes, 3);
+    uint8_t* const found = g_image + 0x05073C40;
+    found[0] = 0x48; found[1] = 0xB8; memcpy(found + 2, &g_view, 8); found[10] = 0xC3;
+    return true;
+}
+
+// Enters the game's function just before the call, as if it had come from its beginning.
+typedef void (*Enter)(void* viewport, uint8_t* frame);
+static Enter makeEnter() {
+    static const uint8_t code[] = {
+        0x41, 0x56, 0x56, 0x57, 0x53, 0x48, 0x83, 0xEC, 0x48,  // push r14, rsi, rdi, rbx; sub rsp,48h
+        0xC5, 0xF8, 0x29, 0x74, 0x24, 0x30,                    // vmovaps [rsp+30h],xmm6
+        0x48, 0x89, 0xCE, 0x48, 0x89, 0xD7, 0x48, 0xB8};       // mov rsi,rcx; mov rdi,rdx; mov rax, ...
+    uint8_t* p = (uint8_t*)VirtualAlloc(nullptr, 0x1000, MEM_COMMIT, PAGE_EXECUTE_READWRITE);
+    memcpy(p, code, sizeof(code));
+    uint8_t* const to = g_image + kCall - 13;
+    memcpy(p + sizeof(code), &to, 8);
+    p[sizeof(code) + 8] = 0xFF; p[sizeof(code) + 9] = 0xE0;
+    return (Enter)p;
+}
+
+static Enter g_enter;
+alignas(16) static uint8_t g_viewport[0x1000], g_frame[0x100];
+static const float kStraight[12] = {1, 0, 0, 5, 0, 1, 0, 6, 0, 0, 1, 7};
+static float g_turnedLeft, g_fov;
+
+// Draws for a while and keeps what the picture was made from at the end.
+static void drive(float forSeconds) {
+    const double end = seconds() + forSeconds;
+    while (seconds() < end) {
+        memcpy(g_frame, kStraight, 48);
+        const float fov = 43;
+        memcpy(g_frame + 0x50, &fov, 4);
+        g_seen = {};
+        g_enter(g_viewport, g_frame);
+        float after;
+        memcpy(&after, g_frame + 0x50, 4);
+        if (memcmp(g_frame, kStraight, 48) || after != 43) { CHECK(!"the game's own camera was not put back"); return; }
+        Sleep(7);
+    }
+    CHECK(g_seen.viewport == g_viewport);
+    g_turnedLeft = std::atan2(-g_seen.basis[4], g_seen.basis[5]) * 57.29578f;
+    g_fov = g_seen.fov;
+}
+
+// ---------------------------------------------------------------- the loaders
+
+static void VISE_CALL log(void*, vise_log_level_t, vise_str_view_t) {}
+static vise_script_fn g_script;
+static vise_status_t VISE_CALL registerScript(void*, vise_script_fn f, void*, vise_handle_t* h) { g_script = f; *h = {1, 1}; return VISE_OK; }
+static vise_status_t VISE_CALL unregisterScript(void*, vise_handle_t) { return VISE_OK; }
+static vise_status_t VISE_CALL scriptWait(void*, double ms) { Sleep(ms < 7 ? 7 : (DWORD)ms); return VISE_OK; }
+static vise_status_t VISE_CALL invoke(void*, uint64_t id, vise_native_ctx_v1* c) {
+    if (c->size != sizeof(*c)) return VISE_ERR_INVALID_ARG;
+    static int early = 0;
+    if (early++ < 5) return VISE_ERR_UNAVAILABLE;  // the game is not ready to answer yet: the mod must ask again
+    native(id, c->args, (int)c->arg_count, c->returns);
+    return VISE_OK;
+}
+static vise_status_t VISE_CALL targetImage(void*, vise_target_image_info_v1* t) {
+    static int later = 0;
+    if (later++ < 2) return VISE_ERR_UNAVAILABLE;  // the game is still being loaded
+    t->base_address = (uint64_t)g_image;
+    t->build = {"1.0.2.1", 7};
+    return VISE_OK;
+}
+static DWORD WINAPI scriptThread(void* f) { ((void (*)(void*))f)(nullptr); return 0; }
+
+int wmain(int argc, wchar_t** argv) {
+    if (argc < 4) return 2;
+    setvbuf(stdout, nullptr, _IONBF, 0);
+    const bool vise = !wcscmp(argv[1], L"vise");
+    const std::wstring dir = argv[2];
+    if (!layOut(argv[3])) return 1;
+    g_enter = makeEnter();
+
+    CreateDirectoryW((dir + L"\\DriveView").c_str(), nullptr);
+    const std::wstring ini = dir + L"\\DriveView\\DriveView.ini";
+    WritePrivateProfileStringW(L"DriveView", L"ViewCar", L"1", ini.c_str());
+    WritePrivateProfileStringW(L"DriveView", L"FovCarFirst", L"5", ini.c_str());
+
+    FakeViceHook vh{};
+    HANDLE script = nullptr;
+    if (!vise) {
+        // here a launcher has already redirected the call, as Clancy does
+        uint8_t* near_ = nullptr;
+        for (uint8_t* p = g_image + 0x0B100000; !near_ && p < g_image + 0x40000000; p += 0x10000)
+            near_ = (uint8_t*)VirtualAlloc(p, 0x1000, MEM_RESERVE | MEM_COMMIT, PAGE_EXECUTE_READWRITE);
+        jumpTo(near_, (void*)launcherFov);
+        const int32_t rel = (int32_t)(near_ - (g_image + kCall + 5));
+        memcpy(g_image + kCall + 1, &rel, 4);
+
+        const HMODULE m = LoadLibraryW((dir + L"\\ViceHook.dll").c_str());
+        vh.wait = [](DWORD ms) { Sleep(ms < 7 ? 7 : ms); };
+        vh.native = native;
+        vh.image = g_image;
+        ((void (*)(FakeViceHook*))GetProcAddress(m, "fakeSetup"))(&vh);
+    }
+    const HMODULE mod = LoadLibraryW((dir + L"\\DriveView.asi").c_str());
+    CHECK(mod != nullptr);
+    if (!mod) return 1;
+    static vise_host_api_v1 host{};
+    if (vise) {
+        host.size = sizeof(host); host.abi_major = 1; host.abi_minor = 10;
+        host.log = log; host.register_script = registerScript; host.unregister_script = unregisterScript;
+        host.script_wait = scriptWait; host.invoke_native = invoke; host.target_image = targetImage;
+        vise_plugin_info_v1 info{};
+        CHECK(((vise_plugin_entry_fn)GetProcAddress(mod, "vise_plugin_init"))(&host, &info) == VISE_OK);
+        CHECK(info.name.len == 9 && g_script);
+        script = CreateThread(nullptr, 0, scriptThread, (void*)g_script, 0, nullptr);
+    } else {
+        CHECK(vh.script != nullptr && vh.module == mod);
+        script = CreateThread(nullptr, 0, scriptThread, (void*)vh.script, 0, nullptr);
+    }
+    for (int i = 0; i < 100 && w.asked < 50; i++) Sleep(50);
+    CHECK(w.asked >= 50);
+    if (vise) Sleep(2500);
+    const float extra = vise ? 0.f : 1.f;  // the launcher's own
+    int32_t& now = *(int32_t*)(g_view + 0x98);
+    int32_t& wanted = *(int32_t*)(g_view + 0xA8);
+
+    // On foot, everything as in the game.
+    drive(0.5f);
+    CHECK(std::fabs(g_turnedLeft) < 0.01f && std::fabs(g_fov - 43 - extra) < 0.01f && wanted == -1);
+
+    // Into the car: first person is asked for, the game goes there.
+    w.inside = true;
+    drive(0.7f);
+    CHECK(wanted == 2);
+    now = 2; w.first = true;
+
+    // A left bend at 80 km/h, then a right one.
+    w.speed = 80; w.turning = 25; w.steer = -0.6f;
+    drive(1.5f);
+    printf("  left bend:  view %+.1f degrees, fov %.1f\n", g_turnedLeft, g_fov);
+    CHECK(g_turnedLeft > 5 && g_turnedLeft < 12.1f && g_fov > 45 + extra && g_fov < 56);
+    w.turning = -25; w.steer = 0.6f;
+    drive(1.5f);
+    printf("  right bend: view %+.1f degrees\n", g_turnedLeft);
+    CHECK(g_turnedLeft < -5 && g_turnedLeft > -12.1f);
+
+    // The right stick has priority, and so does looking behind.
+    w.glance = 1.2f; drive(1.2f); CHECK(std::fabs(g_turnedLeft) < 0.3f); w.glance = 0;
+    drive(1.f); CHECK(g_turnedLeft < -5);
+    w.behind = true; drive(1.2f); CHECK(std::fabs(g_turnedLeft) < 0.3f); w.behind = false;
+    // Paused: back to the game's own view.
+    drive(1.f); w.paused = true; drive(1.8f);
+    CHECK(std::fabs(g_turnedLeft) < 0.2f && std::fabs(g_fov - 43 - extra) < 0.1f);
+    w.paused = false;
+
+    // Out of the car: third person again, then nothing is asked any more.
+    w.speed = 0; w.turning = 0; w.steer = 0; w.inside = false;
+    drive(0.6f); CHECK(wanted == 0);
+    now = 0; w.first = false;
+    drive(0.6f); CHECK(wanted == -1);
+    CHECK(std::fabs(g_turnedLeft) < 0.01f && std::fabs(g_fov - 43 - extra) < 0.05f);
+    if (!vise) CHECK(g_launcherCalls > 100);
+
+    if (vise) {  // unloaded in the middle of the game: the picture is the game's again
+        w.inside = w.first = true; w.speed = 80; w.turning = 25; w.steer = -0.6f; drive(1.f);
+        ((vise_plugin_shutdown_fn)GetProcAddress(mod, "vise_plugin_shutdown"))(&host);
+        WaitForSingleObject(script, 2000);
+        drive(2.f); CHECK(std::fabs(g_turnedLeft) < 0.2f);
+    }
+    printf("%ls: %d checks, %d failed\n", argv[1], g_all, g_bad);
+    fflush(stdout);
+    TerminateProcess(GetCurrentProcess(), g_bad != 0);  // the mod's threads never end by themselves
+}

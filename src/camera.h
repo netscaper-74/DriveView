@@ -1,0 +1,137 @@
+// DriveView - the camera's movements, as plain arithmetic: nothing of the game here, so tests/ can check it.
+//
+// Angles are in degrees. Yaw: + is left. Pitch: + is up. Steering: + is right.
+#pragma once
+#include <cmath>
+
+namespace dv {
+
+constexpr float kDeg = 57.29577951f;
+
+inline float clampf(float v, float lo, float hi) { return v < lo ? lo : v > hi ? hi : v; }
+inline float smoothstep(float a, float b, float v) {
+    if (b <= a) return v >= b ? 1.f : 0.f;
+    const float t = clampf((v - a) / (b - a), 0.f, 1.f);
+    return t * t * (3.f - 2.f * t);
+}
+
+// Moves towards a target without ever jumping nor swinging past it. A bigger pace is quicker.
+struct Follow {
+    float at = 0, speed = 0;
+    void step(float target, float pace, float dt) {
+        const float x = pace * dt, e = 1.f / (1.f + x + 0.48f * x * x + 0.235f * x * x * x);
+        const float off = at - target, t = (speed + pace * off) * dt;
+        speed = (speed - pace * t) * e;
+        const float next = target + (off + t) * e;
+        if ((target - at > 0) == (next > target)) { at = target; speed = 0; }  // arrived
+        else at = next;
+    }
+    void set(float v) { at = v; speed = 0; }
+};
+
+struct Drive {            // what the game says, once per frame
+    bool live = false;    // playing, not paused, no cutscene
+    bool vehicle = false, bike = false, first = false;
+    bool busy = false;    // looking behind or aiming: the view belongs to the player
+    float steer = 0;      // -1 .. 1
+    float speed = 0;      // km/h, below zero in reverse
+    float turning = 0;    // how fast the vehicle turns, degrees per second, + is left
+    float pushing = 0;    // acceleration, m/s2, below zero when braking
+    float glance = 0;     // where the player looks with the stick or the mouse, degrees from straight ahead
+};
+
+struct Tuning {
+    float look = 0;              // the most the camera turns, for this vehicle
+    float lookFast = 5, lookBack = 5;   // 1 .. 10
+    float lookFrom = 10;         // km/h
+    float fov = 0;               // for this view
+    float fovSpeed = 0, fovSpeedAt = 180;
+    bool fovSpeedThird = true;
+    float nod = 0;               // degrees
+    float horizon = 0;           // 0 .. 1
+};
+
+struct Shift { float yaw = 0, pitch = 0, fov = 0, horizon = 0; };
+
+inline float paceOf(float setting) { return 1.6f + 1.15f * clampf(setting, 1.f, 10.f); }  // 1: lazy, 10: at once
+
+// How much of the corner there is, -1 .. 1, + is left. The steering says it first; the turning of the vehicle
+// itself keeps it up in a long bend, where the steering hardly moves.
+inline float cornerOf(const Drive& d) {
+    float s = std::fabs(d.steer) < 0.04f ? 0.f : d.steer;
+    return clampf(-0.6f * clampf(s, -1.f, 1.f) + 0.6f * clampf(d.turning / 40.f, -1.f, 1.f), -1.f, 1.f);
+}
+
+struct Camera {
+    Follow yaw, nod, base, faster, level;
+    bool wasFirst = false;
+
+    Shift step(const Drive& d, const Tuning& t, float dt) {
+        dt = clampf(dt, 0.f, 0.1f);
+        const bool inside = d.live && d.vehicle && d.first;
+        const float forward = d.speed > 0 ? d.speed : 0.f;
+
+        float look = 0;
+        if (inside && !d.busy) {
+            look = t.look * cornerOf(d) * smoothstep(t.lookFrom, t.lookFrom + 35.f, forward);
+            look *= 1.f - smoothstep(12.f, 35.f, std::fabs(d.glance));  // the player looks elsewhere: let them
+        }
+        const bool out = std::fabs(look) > std::fabs(yaw.at) && look * yaw.at >= 0;
+        yaw.step(look, paceOf(out ? t.lookFast : t.lookBack), dt);
+
+        nod.step(inside && !d.busy ? t.nod * clampf(d.pushing / 9.f, -1.f, 1.f) : 0.f, 6.f, dt);
+        level.step(inside && d.bike && !d.busy ? t.horizon : 0.f, 6.f, dt);
+
+        if (d.first != wasFirst) {  // the game cuts from one view to the other: no glide between the two
+            wasFirst = d.first;
+            base.set(d.live ? t.fov : 0.f);
+            if (!d.first) { yaw.set(0); nod.set(0); level.set(0); }
+        }
+        base.step(d.live && !d.busy ? t.fov : 0.f, 7.f, dt);
+        const bool widens = d.live && d.vehicle && !d.busy && (d.first || t.fovSpeedThird);
+        faster.step(widens ? t.fovSpeed * smoothstep(30.f, t.fovSpeedAt > 40 ? t.fovSpeedAt : 40.f, forward) : 0.f, 2.5f, dt);
+
+        Shift s;
+        s.yaw = yaw.at; s.pitch = nod.at; s.fov = base.at + faster.at; s.horizon = level.at;
+        return s;
+    }
+};
+
+// ---- the game's own numbers
+
+// The game keeps the height of the view; players know its width on a 16:9 screen.
+inline float widthOf(float height) { return 2.f * std::atan(std::tan(height / 2.f / kDeg) * (16.f / 9.f)) * kDeg; }
+inline float heightOf(float width) { return 2.f * std::atan(std::tan(width / 2.f / kDeg) * (9.f / 16.f)) * kDeg; }
+inline float widerBy(float height, float degrees) {
+    if (!(height > 20.f && height < 110.f) || std::fabs(degrees) < 0.01f) return height;  // scopes and zooms stay as they are
+    const float w = widthOf(height);
+    return heightOf(clampf(w + degrees, 30.f, w > 140.f ? w : 140.f));
+}
+
+// Three rows of four: right, forward, up.
+inline float dot3(const float* a, const float* b) { return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]; }
+inline bool isBasis(const float* m) {
+    const float *r = m, *f = m + 4, *u = m + 8;
+    for (int i = 0; i < 3; i++) if (!std::isfinite(r[i]) || !std::isfinite(f[i]) || !std::isfinite(u[i])) return false;
+    return std::fabs(dot3(r, r) - 1) < 0.02f && std::fabs(dot3(f, f) - 1) < 0.02f && std::fabs(dot3(u, u) - 1) < 0.02f &&
+           std::fabs(dot3(r, f)) < 0.02f && std::fabs(dot3(r, u)) < 0.02f && std::fabs(dot3(f, u)) < 0.02f;
+}
+inline void spin(float* a, float* b, float degrees) {  // a towards b
+    const float c = std::cos(degrees / kDeg), s = std::sin(degrees / kDeg);
+    for (int i = 0; i < 3; i++) {
+        const float x = a[i], y = b[i];
+        a[i] = x * c + y * s;
+        b[i] = y * c - x * s;
+    }
+}
+inline void turnBasis(float* m, const Shift& s) {
+    float *r = m, *f = m + 4, *u = m + 8;
+    if (s.horizon > 0.001f && u[2] > 0.3f) {            // leaning, not upside down
+        const float lean = std::atan2(r[2], u[2]) * kDeg;
+        spin(r, u, -lean * clampf(s.horizon, 0.f, 1.f));
+    }
+    if (std::fabs(s.yaw) > 0.001f) spin(r, f, s.yaw);   // forward goes to the left, away from right
+    if (std::fabs(s.pitch) > 0.001f) spin(f, u, s.pitch);
+}
+
+}  // namespace dv

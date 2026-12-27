@@ -1,0 +1,37 @@
+name: Something does not work / Quelque chose ne marche pas
+description: Camera, field of view, view, menu, LoronsoDev's mods
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happens? / Que se passe-t-il ?
+      description: What you did, what you expected, what you got. English or French.
+    validations:
+      required: true
+  - type: dropdown
+    id: launcher
+    attributes:
+      label: Launcher
+      options:
+        - Clancy
+        - VODKA
+        - Vodka Continued
+        - LarpMoreBetter
+        - Victory Bogdy
+        - VODKA RDNA
+        - Other / Autre
+    validations:
+      required: true
+  - type: textarea
+    id: log
+    attributes:
+      label: DriveView.log
+      description: The file is in the DriveView folder, beside the plugin. It never contains what you type.
+      render: text
+  - type: input
+    id: version
+    attributes:
+      label: DriveView version
+      placeholder: 0.1.0
+    validations:
+      required: true

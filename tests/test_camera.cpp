@@ -1,0 +1,131 @@
+// The camera's arithmetic, without the game.
+#include "view.h"
+#include <cstdio>
+#include <cstring>
+#include <initializer_list>
+using namespace dv;
+
+static int g_bad, g_all;
+#define CHECK(what) do { g_all++; if (!(what)) { g_bad++; printf("FAILED line %d: %s\n", __LINE__, #what); } } while (0)
+
+static Shift run(Camera& c, const Drive& d, const Tuning& t, float seconds, float fps = 60) {
+    Shift s;
+    for (int i = 0; i < seconds * fps; i++) s = c.step(d, t, 1 / fps);
+    return s;
+}
+
+int main() {
+    Tuning t;
+    t.look = 12; t.fovSpeed = 8; t.nod = 1;
+    Drive car;
+    car.live = car.vehicle = car.first = true;
+
+    {   // straight on: nothing moves
+        Camera c; Drive d = car; d.speed = 100;
+        const Shift s = run(c, d, t, 3);
+        CHECK(std::fabs(s.yaw) < 0.01f && std::fabs(s.pitch) < 0.01f && s.fov > 1);
+    }
+    {   // left is left, right is right, never beyond the setting
+        Camera a, b; Drive d = car; d.speed = 80;
+        d.steer = -1; d.turning = 30; const float left = run(a, d, t, 2).yaw;
+        d.steer = 1; d.turning = -30; const float right = run(b, d, t, 2).yaw;
+        CHECK(left > 9 && left <= 12.01f && std::fabs(left + right) < 0.01f);
+    }
+    {   // parked, or in reverse: nothing
+        Camera c; Drive d = car; d.steer = -1;
+        CHECK(run(c, d, t, 2).yaw == 0);
+        d.speed = -30; d.turning = 40;
+        CHECK(run(c, d, t, 2).yaw == 0);
+    }
+    {   // third person, on foot, aiming, looking behind, paused: never turned
+        for (int k = 0; k < 5; k++) {
+            Camera c; Drive d = car; d.speed = 80; d.steer = -1; d.turning = 30;
+            if (k == 0) d.first = false;
+            if (k == 1) d.vehicle = false;
+            if (k == 2 || k == 3) d.busy = true;
+            if (k == 4) d.live = false;
+            CHECK(run(c, d, t, 2).yaw == 0);
+        }
+    }
+    {   // the player looks to the side: the mod lets go, then comes back
+        Camera c; Drive d = car; d.speed = 80; d.steer = -1; d.turning = 30;
+        run(c, d, t, 2); d.glance = -60;
+        CHECK(std::fabs(run(c, d, t, 2).yaw) < 0.05f);
+        d.glance = 0;
+        CHECK(run(c, d, t, 2).yaw > 9);
+    }
+    {   // no jolt, whatever the frame rate, and the same result at 30, 60 and 144
+        float ends[3]; int k = 0;
+        for (const float fps : {30.f, 60.f, 144.f}) {
+            Camera c; Drive d = car; d.speed = 90; d.steer = -1; d.turning = 35;
+            float last = 0, most = 0;
+            for (int i = 0; i < fps; i++) { const float y = c.step(d, t, 1 / fps).yaw; most = std::fmax(most, std::fabs(y - last) * fps); CHECK(y <= 12.01f); last = y; }
+            ends[k++] = last;
+            CHECK(most < 90);  // degrees per second
+        }
+        CHECK(std::fabs(ends[0] - ends[2]) < 0.2f && std::fabs(ends[1] - ends[2]) < 0.1f);
+    }
+    {   // from one corner into the other: goes through the middle without swinging too far
+        Camera c; Drive d = car; d.speed = 90; d.steer = -1; d.turning = 35; run(c, d, t, 2);
+        d.steer = 1; d.turning = -35;
+        float low = 0;
+        for (int i = 0; i < 240; i++) low = std::fmin(low, c.step(d, t, 1 / 60.f).yaw);
+        CHECK(low < -9 && low >= -12.01f);
+    }
+    {   // braking dips, accelerating rises
+        Camera a, b; Drive d = car; d.speed = 60;
+        d.pushing = -9; CHECK(run(a, d, t, 1).pitch < -0.8f);
+        d.pushing = 9; CHECK(run(b, d, t, 1).pitch > 0.8f);
+    }
+    {   // speed widens the view, in third person only if wanted
+        Camera a, b, c; Drive d = car; d.speed = 180;
+        CHECK(std::fabs(run(a, d, t, 4).fov - 8) < 0.1f);
+        d.first = false; CHECK(std::fabs(run(b, d, t, 4).fov - 8) < 0.1f);
+        t.fovSpeedThird = false; CHECK(run(c, d, t, 4).fov < 0.01f); t.fovSpeedThird = true;
+    }
+    {   // field of view: there and back, limits, scopes untouched
+        for (float h = 25; h < 100; h += 5) CHECK(std::fabs(heightOf(widthOf(h)) - h) < 0.001f);
+        CHECK(widerBy(50, 0) == 50 && widerBy(15, 20) == 15 && widerBy(43, 10) > 43 && widerBy(43, -5) < 43);
+        CHECK(std::fabs(widthOf(widerBy(43, 10)) - widthOf(43) - 10) < 0.01f);
+        CHECK(widthOf(widerBy(80, 50)) <= 140.1f);
+    }
+    {   // the picture's axes stay square, and turn the right way (x right, y forward, z up)
+        float m[12] = {1, 0, 0, 7, 0, 1, 0, 8, 0, 0, 1, 9};
+        Shift s; s.yaw = 10; turnBasis(m, s);
+        CHECK(isBasis(m) && m[4] < -0.17f && m[5] > 0.98f && m[3] == 7 && m[7] == 8 && m[11] == 9);
+        float n[12] = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0};
+        s = {}; s.pitch = -5; turnBasis(n, s);
+        CHECK(isBasis(n) && n[6] < -0.08f);
+        float bike[12] = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0};
+        spin(bike, bike + 8, 25);  // leaning
+        CHECK(std::fabs(bike[2]) > 0.4f);
+        s = {}; s.horizon = 1; turnBasis(bike, s);
+        CHECK(isBasis(bike) && std::fabs(bike[2]) < 0.001f && bike[10] > 0.999f);
+        const float nonsense[12] = {};
+        CHECK(!isBasis(nonsense));
+    }
+    {   // steering counted the other way round is noticed, normal steering is not touched
+        SteeringSign a, b;
+        for (int i = 0; i < 200; i++) { a.learn(0.6f, -20, 50, 1 / 60.f); b.learn(0.6f, 20, 50, 1 / 60.f); }
+        CHECK(a.sign == 1 && b.sign == -1);
+        SteeringSign drift;  // a short slide against the steering is not a proof
+        for (int i = 0; i < 60; i++) drift.learn(0.6f, 20, 50, 1 / 60.f);
+        CHECK(drift.sign == 1);
+    }
+    {   // the view: asked for, handed back, F7 respected
+        ViewKeeper v; int32_t now = 0, wanted = -1; uint32_t t0 = 1000;
+        v.step(false, now, wanted, t0); CHECK(wanted == -1 && !v.busy());
+        v.step(true, now, wanted, t0); CHECK(wanted == 2);
+        now = 2; v.step(true, now, wanted, t0 += 100); CHECK(wanted == 2);
+        v.step(false, now, wanted, t0 += 100); CHECK(wanted == 0 && v.busy());
+        now = 0; v.step(false, now, wanted, t0 += 100); CHECK(wanted == -1 && !v.busy());
+        // F7 holds first person: the request is still handed back, and the view left alone
+        v.step(true, now, wanted, t0); now = 2; v.step(false, now, wanted, t0 += 100); CHECK(wanted == 0);
+        v.step(false, now, wanted, t0 += 2100); CHECK(wanted == -1 && !v.busy() && now == 2);
+        // back in the car before it was over
+        v.step(true, now, wanted, t0); v.step(false, now, wanted, t0 += 10); v.step(true, now, wanted, t0 += 10);
+        CHECK(wanted == 2); v.step(false, now, wanted, t0 += 10); now = 0; v.step(false, now, wanted, t0 += 10); CHECK(wanted == -1);
+    }
+    printf("camera: %d checks, %d failed\n", g_all, g_bad);
+    return g_bad != 0;
+}
