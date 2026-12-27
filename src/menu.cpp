@@ -118,6 +118,8 @@ static void build() {
             g_items.back().row.dim = off;
             addPage(P_VIEW, T_VIEW, T_VIEW_H);
             g_items.back().row.dim = off;
+            addPage(P_CENTRE, T_CENTRE, T_CENTRE_H);
+            g_items.back().row.dim = off;
             addPage(P_MODS, T_MODS, T_MODS_H);
             addPage(P_OPTIONS, T_OPTIONS, T_OPTIONS_H);
             Item& reset = add(I_RESET, T_RESET, T_RESET_H);
@@ -151,9 +153,11 @@ static void build() {
             addChoice(T_ON_FOOT, T_VIEW_ROW_H, s.viewFoot, {T_THIRD, T_FIRST});
             addChoice(T_CAR, T_VIEW_ROW_H, s.viewCar, {T_THIRD, T_FIRST});
             addChoice(T_BIKE, T_VIEW_ROW_H, s.viewBike, {T_THIRD, T_FIRST});
-            addChoice(T_CENTRE, T_CENTRE_H, s.wheelCentre, {T_NO, T_YES}).row.gap = true;
-            addValue(T_SIDE, T_SIDE_H, s.side, -15, 15, 1, s.side ? format(L"%+d cm", (int)s.side) : L"0 cm");
             addValue(T_SUN, T_SUN_H, s.sunGlass, 0, 100, 10, s.sunGlass < 100 ? format(L"%d %%", (int)s.sunGlass) : tr(T_GAME)).row.gap = true;
+            break;
+        case P_CENTRE:
+            addValue(T_SIDE, T_SIDE_H, s.side, -15, 15, 1, s.side ? format(tr(s.side < 0 ? T_TO_LEFT : T_TO_RIGHT), std::abs((int)s.side)) : tr(T_GAME));
+            addChoice(T_WHEEL, T_WHEEL_H, s.wheelCentre, {T_NO, T_YES});
             break;
         case P_MODS:
             for (int k = 0; k < (int)ARRAYSIZE(kMods); k++) {
@@ -176,7 +180,7 @@ static void build() {
 
 static MenuView currentView() {
     build();
-    static const int titles[P_COUNT] = {0, T_CORNERS, T_FOV, T_VIEW, T_MODS, T_OPTIONS};
+    static const int titles[P_COUNT] = {0, T_CORNERS, T_FOV, T_VIEW, T_CENTRE, T_MODS, T_OPTIONS};
     MenuView v;
     v.title = g_page == P_MAIN ? L"DriveView" : tr(titles[g_page]);
     const int state = g_gameState;
@@ -194,7 +198,7 @@ static void drawNow() {
     if (!gameArea(r, scale)) return;
     static const float sizes[] = {0.8f, 1.f, 1.3f};
     scale *= sizes[std::clamp((int)g_settings.menuSize, 0, 2)];
-    scale = min(scale, min((r.right - r.left) / 620.f, (r.bottom - r.top) / 450.f));  // always fits
+    scale = min(scale, min((r.right - r.left) / 620.f, (r.bottom - r.top) / 482.f));  // always fits
     SIZE s;
     // On the left: the middle of the screen stays free, to see the effect of what is being changed.
     if (HBITMAP b = drawMenu(currentView(), scale, s))

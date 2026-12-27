@@ -8,7 +8,7 @@ Un petit plugin pour GTA VI sur PC. En première personne, la vue tourne un peu 
 
 **[Télécharger](https://github.com/netscaper-74/DriveView/releases/latest)** · [English](README.md)
 
-> Version de début (0.1.1). Regarde [ce qui a été testé](#ce-qui-a-été-testé) avant de l'installer.
+> Version de début (0.1.2). Regarde [ce qui a été testé](#ce-qui-a-été-testé) avant de l'installer.
 
 > **Il est désactivé quand tu l'installes**, et le jeu reste comme il est. Appuie sur **F6** en jeu et mets **DriveView** sur **Activé**.
 
@@ -20,7 +20,7 @@ Un petit plugin pour GTA VI sur PC. En première personne, la vue tourne un peu 
 - **Champ de vision.** Des réglages séparés à pied et en conduite, en première et troisième personne, et une vue qui s'élargit avec la vitesse.
 - **Première ou troisième personne.** Choisie dans le menu, à pied, en voiture et à moto. Au départ, troisième personne partout, et le **F7** du launcher marche toujours. Rien ne change la vue tout seul.
 - **Freinage et moto.** Quand tu freines fort, la vue se resserre et plonge un peu, comme si tu partais en avant. À moto, l'horizon peut rester droit. Tout se coupe.
-- **En face du volant.** Dans certaines voitures, le jeu te place un peu à côté du volant. Le mod mesure l'écart dans chaque voiture et remet la vue première personne en face. Tu peux aussi la décaler à la main, à gauche ou à droite. Désactivé au départ.
+- **Centrage de la caméra.** Dans certaines voitures, le jeu te place un peu à côté du volant. Décale la vue première personne à la main, à gauche ou à droite, ou laisse le mod mesurer l'écart dans chaque voiture. Désactivé au départ.
 - **Reflets du soleil (expérimental).** Baisse-les en première personne au volant pour mieux voir la route face au soleil. Ça agit sur tous les reflets, pas seulement sur le pare-brise. Désactivé au départ, et il faut VISE.
 - **Voiture.** Clignotants automatiques, feux stop à l'arrêt et volume de la radio, activés ou coupés sans quitter le jeu. Ce sont les [mods de LoronsoDev](#voiture).
 - **Un seul interrupteur pour tout.** Désactivé, tu retrouves aussitôt la vue, le champ de vision et les reflets du jeu, et tes réglages sont gardés. Les trois mods de la page Voiture ont le leur.
@@ -74,6 +74,12 @@ Si la vue bouge trop pour toi, monte d'abord **Douceur**, puis baisse **En voitu
 
 ![Vue](docs/view-fr.png)
 
+### Centrage de la caméra
+
+![Centrage de la caméra](docs/centre-fr.png)
+
+En première personne au volant, si une voiture ne te place pas bien en face. **Décaler à gauche ou à droite** agit tout de suite : garde le menu ouvert et regarde le volant. Le décalage reste ensuite le même dans toutes les voitures. **Automatique** mesure plutôt chaque voiture, quand tu roules droit une seconde ou deux ; les deux s'additionnent.
+
 ### Voiture
 
 ![Voiture](docs/car-fr.png)
@@ -100,7 +106,7 @@ Supprime `DriveView.asi` et le dossier `DriveView` à côté.
 | Victory Bogdy | Démarré comme le fait ViceHook, hors du jeu. **Pas encore en jeu** |
 | VODKA RDNA | **Pas essayé** |
 | Vue plus serrée au freinage, reflets du soleil | Ajoutés en dernier : testés hors du jeu seulement, **pas encore en jeu** |
-| En face du volant | Testé hors du jeu seulement, **pas encore en jeu** |
+| Centrage de la caméra | Testé hors du jeu seulement, **pas encore en jeu** |
 | Hors du jeu | Les calculs de la caméra, toutes les pages du menu, et le plugin fini dans un faux jeu qui prend des virages, freine, se met en pause et descend de voiture |
 
 ## En cas de problème

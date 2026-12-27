@@ -74,7 +74,20 @@ int wmain(int argc, wchar_t** argv) {
     g_settings.viewCar = 0;
     loadSettings();
     CHECK(g_settings.viewCar == VIEW_FIRST);  // it was saved at once
+
+    // the camera's place: the game's until somebody asks, 15 cm at most, and kept
+    CHECK(g_settings.side == 0 && g_settings.wheelCentre == 0);
+    for (int i = 0; i < 40; i++) previewAct(P_CENTRE, 0, A_RIGHT);
+    CHECK(g_settings.side == 15);
+    for (int i = 0; i < 40; i++) previewAct(P_CENTRE, 0, A_LEFT);
+    CHECK(g_settings.side == -15);
+    for (int i = 0; i < 21; i++) previewAct(P_CENTRE, 0, A_RIGHT);
+    previewAct(P_CENTRE, 1, A_OK);
+    g_settings.side = g_settings.wheelCentre = 0;
+    loadSettings();
+    CHECK(g_settings.side == 6 && g_settings.wheelCentre == 1);
     resetSettings();
+    CHECK(g_settings.side == 0 && g_settings.wheelCentre == 0);
     CHECK(g_settings.viewCar == VIEW_GAME && g_settings.lookCar == 12 && g_settings.enabled == 1);
 
     // The pictures: as in the game, with the three mods.
@@ -103,8 +116,8 @@ int wmain(int argc, wchar_t** argv) {
                 DeleteObject(b);
             }
             SIZE s;
-            HBITMAP b = previewPage(page, min(page == P_MAIN ? 0 : 1, rows - 1), 1.5f, s);
-            static const wchar_t* const names[P_COUNT] = {L"main", L"corners", L"fov", L"view", L"car", L"options"};
+            HBITMAP b = previewPage(page, min(page == P_MAIN || page == P_CENTRE ? 0 : 1, rows - 1), 1.5f, s);
+            static const wchar_t* const names[P_COUNT] = {L"main", L"corners", L"fov", L"view", L"centre", L"car", L"options"};
             save(b, dir + names[page] + (lang == 1 ? L"-en.png" : L"-fr.png"));
             DeleteObject(b);
         }
