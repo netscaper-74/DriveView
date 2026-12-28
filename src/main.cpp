@@ -33,6 +33,8 @@ const Field kFields[] = {
     {L"FovSpeedAtKmh", &Settings::fovSpeedAt, 80, 300, 180},
     {L"FovBrake", &Settings::fovBrake, 0, 15, 3},
     {L"FovSpeedThird", &Settings::fovSpeedThird, 0, 1, 1},
+    {L"FovBrakeThird", &Settings::brakeThird, 0, 1, 1},
+    {L"NodThird", &Settings::nodThird, 0, 1, 0},
     {L"Nod", &Settings::nod, 0, 10, 2},
     {L"Horizon", &Settings::horizon, 0, 100, 0},
     {L"ViewFoot", &Settings::viewFoot, 0, 1, VIEW_GAME},
@@ -90,6 +92,8 @@ void loadSettings() {
     // 0.1.0 had no switch and was always on: whoever used it keeps it on.
     const auto written = [](const wchar_t* key) { return (int)GetPrivateProfileIntW(L"DriveView", key, -1, g_ini) != -1; };
     if (!written(L"Enabled") && written(L"LookCar")) g_settings.enabled = 1;
+    // Up to 0.1.3 one line switched both speed and braking in third person.
+    if (!written(L"FovBrakeThird")) g_settings.brakeThird = (int)g_settings.fovSpeedThird;
 }
 void saveSettings() {
     CreateDirectoryW(g_folder, nullptr);

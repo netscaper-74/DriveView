@@ -57,7 +57,7 @@ struct Tuning {
     float fov = 0;               // for this view
     float fovSpeed = 0, fovSpeedAt = 180;
     float fovBrake = 0;          // degrees taken away when braking hard
-    bool fovSpeedThird = true;   // both of them in third person too
+    bool fovSpeedThird = true, fovBrakeThird = true, nodThird = false;  // which of these in third person too
     float nod = 0;               // degrees
     float horizon = 0;           // 0 .. 1
     bool centre = false;         // in a car, in front of the steering wheel
@@ -112,7 +112,7 @@ struct Camera {
         const bool out = std::fabs(look) > std::fabs(yaw.at) && look * yaw.at >= 0;
         yaw.step(look, paceOf(out ? t.lookFast : t.lookBack), dt, most);
 
-        nod.step(inside && !d.busy ? t.nod * clampf(d.pushing / 9.f, -1.f, 1.f) : 0.f, 6.f, dt);
+        nod.step((inside || (outside && t.nodThird)) && !d.busy ? t.nod * clampf(d.pushing / 9.f, -1.f, 1.f) : 0.f, 6.f, dt);
         level.step(inside && d.bike && !d.busy ? t.horizon : 0.f, 6.f, dt);
 
         // Never further than a head can lean: past that, something was measured wrong.
@@ -127,10 +127,11 @@ struct Camera {
         }
         if (outside) reach = reach > 0 ? reach + (d.away * kReach - reach) * (1.f - std::exp(-dt / 0.1f)) : d.away * kReach;
         base.step(d.live && !d.busy ? t.fov : 0.f, 7.f, dt);
-        const bool widens = d.live && d.vehicle && !d.busy && (d.first || t.fovSpeedThird);
+        const bool drives = d.live && d.vehicle && !d.busy;
+        const bool widens = drives && (d.first || t.fovSpeedThird), closes = drives && (d.first || t.fovBrakeThird);
         faster.step(widens ? t.fovSpeed * smoothstep(30.f, t.fovSpeedAt > 40 ? t.fovSpeedAt : 40.f, forward) : 0.f, 2.5f, dt);
         // Thrown forward by the brakes: quickly there, slowly back. Letting go of the throttle is not braking.
-        const float hard = widens && forward > 3 ? t.fovBrake * smoothstep(2.5f, 9.f, -d.pushing) : 0.f;
+        const float hard = closes && forward > 3 ? t.fovBrake * smoothstep(2.5f, 9.f, -d.pushing) : 0.f;
         braking.step(-hard, -hard < braking.at ? 5.f : 2.f, dt);
         across.step(seat, 5.f, dt);
 

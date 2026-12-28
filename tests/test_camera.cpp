@@ -124,7 +124,7 @@ int main() {
             Camera c; Drive e = car; e.speed = 60; e.pushing = -9; Tuning y = z;
             if (k == 0) e.speed = -20;
             if (k == 1) e.busy = true;
-            if (k == 2) { e.first = false; y.fovSpeedThird = false; }
+            if (k == 2) { e.first = false; y.fovBrakeThird = false; }
             CHECK(run(c, e, y, 1).fov == 0);
         }
     }
@@ -193,6 +193,18 @@ int main() {
         CHECK(std::fabs(last) < 0.1f && most <= 90.1f);
         d.looking = false; run(a, d, z, 2); d.first = true;
         CHECK(a.step(d, z, 1 / 60.f).yaw < 3 && a.step(d, z, 1 / 60.f).reach == 0);  // into the other view: starts afresh
+    }
+    {   // braking in third person: each of the two on its own
+        Tuning z = t; z.fovSpeed = 0; z.fovBrake = 5; z.nod = 2;
+        Drive d = car; d.first = false; d.away = 6; d.speed = 80; d.pushing = -9; d.steer = d.turning = 0;
+        Camera a; Shift s = run(a, d, z, 2); CHECK(std::fabs(s.fov + 5) < 0.1f && s.pitch == 0);          // as before
+        z.fovBrakeThird = false; Camera b; s = run(b, d, z, 2); CHECK(s.fov == 0 && s.pitch == 0);
+        z.nodThird = true; Camera c; s = run(c, d, z, 2); CHECK(s.fov == 0 && std::fabs(s.pitch + 2) < 0.05f && s.reach > 4);
+        z.fovSpeedThird = false; z.fovBrakeThird = true; Camera e; CHECK(std::fabs(run(e, d, z, 2).fov + 5) < 0.1f);  // without the speed
+        d.away = 0; Camera f; CHECK(run(f, d, z, 2).pitch == 0);
+        d.away = 6; d.busy = true; Camera g; s = run(g, d, z, 2); CHECK(s.pitch == 0 && std::fabs(s.fov) < 0.01f);
+        d.busy = false; d.first = true; z.fovBrakeThird = z.nodThird = false; Camera h; s = run(h, d, z, 2);
+        CHECK(std::fabs(s.fov + 5) < 0.1f && std::fabs(s.pitch + 2) < 0.05f && s.reach == 0);             // first person does not care
     }
     {   // what it swings around stays where it was in the picture, at the same distance
         float m[12] = {1, 0, 0, 7, 0, 1, 0, 8, 0, 0, 1, 9}, before[12], p[4] = {10, 20, 5, 1234};

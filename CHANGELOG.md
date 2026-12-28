@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.4
+
+- Braking in third person has its own two lines on the **Third person camera** page: the narrower view, on or off apart from the one with speed, and the small dip of the view, until now for first person only
+- Nothing changes until you touch them: the narrower view stays as you had it, and the dip is off
+- Still tested outside the game only. Thanks again to **Benbass**: I take all feedback, so keep it coming
+
 ## 0.1.3
 
 Thanks to **Benbass** for the feedback behind this version. I read and take all feedback, so keep it coming.

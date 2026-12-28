@@ -198,11 +198,12 @@ static void fromOutside(const Entity& vehicle, Drive& d, DWORD now, float dt) {
     static int lines = 0;
     const Settings& s = g_settings;
     if (!(vehicle == last)) { last = vehicle; keeper = {}; away = 0; tiltKnown = false; }
-    if (!s.enabled || d.first || d.flying || !d.live || (!s.lookThird && !s.backAfter)) { keeper = {}; away = 0; return; }
+    const bool swings = s.lookThird || (s.nodThird && s.nod);  // the picture turns around the vehicle
+    if (!s.enabled || d.first || d.flying || !d.live || (!swings && !s.backAfter)) { keeper = {}; away = 0; return; }
 
     d.glance = number(nGlance) * kDeg;
     uint64_t r[4];
-    if (s.lookThird) {
+    if (swings) {
         float far_ = 0;
         if (call(nCameraAt, nullptr, 0, r)) {
             const uint64_t from[4] = {vehicle.a, vehicle.b, r[0], r[1]};

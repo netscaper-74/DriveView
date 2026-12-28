@@ -40,6 +40,8 @@ static Tuning tuningFor(const Drive& d) {
     t.fovSpeedAt = (float)s.fovSpeedAt;
     t.fovBrake = (float)s.fovBrake;
     t.fovSpeedThird = s.fovSpeedThird;
+    t.fovBrakeThird = s.brakeThird;
+    t.nodThird = s.nodThird;
     t.nod = s.nod * 0.5f;
     t.horizon = s.horizon / 100.f;
     t.centre = s.wheelCentre;

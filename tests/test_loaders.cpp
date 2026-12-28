@@ -237,6 +237,7 @@ int wmain(int argc, wchar_t** argv) {
     if (vise && !off) {
         WritePrivateProfileStringW(L"DriveView", L"LookThird", L"10", ini.c_str());
         WritePrivateProfileStringW(L"DriveView", L"ThirdReturn", L"2", ini.c_str());  // one second
+        WritePrivateProfileStringW(L"DriveView", L"NodThird", L"1", ini.c_str());
         const HMODULE sdl = LoadLibraryW((dir + L"\\SDL3.dll").c_str());
         CHECK(sdl != nullptr);
         if (!sdl) return 1;
@@ -368,6 +369,14 @@ int wmain(int argc, wchar_t** argv) {
         printf("  let go:     asked %d time(s), back in %.1f s, tilt %.2f\n", (int)w.returned, (float)w.returnIn, (float)w.returnTilt);
         CHECK(w.returned == 1 && w.returnIn > 0.3f && w.returnIn < 1.f && std::fabs(w.returnTilt + 0.1f) < 0.01f);
         drive(1.5f); CHECK(w.returned == 1 && g_turnedLeft > 4);  // and the corner is shown again
+        // Braking from outside: the view dips around the car and closes in.
+        w.turning = 0; w.steer = 0; drive(1.5f);
+        const float fov = g_fov, level = g_seen.basis[6];
+        for (const double from = seconds(); w.speed > 28; drive(0.001f)) w.speed = 80 - 32 * (float)(seconds() - from);
+        printf("  brakes:     fov %.2f, was %.2f, dips by %.1f degrees\n", g_fov, fov, (level - g_seen.basis[6]) * 57.3f);
+        CHECK(g_fov < fov - 1.5f && level - g_seen.basis[6] > 0.01f);
+        for (int i = 0; i < 3; i++) CHECK(std::fabs(g_seen.place[i] + g_seen.basis[4 + i] * reach - kPlace[i] - kStraight[4 + i] * reach) < 0.01f);
+        w.speed = 80; drive(1.5f);
     } else CHECK(g_turnedLeft == 0 && !memcmp(g_seen.place, kPlace, 16) && !w.returned);
     now = 2; w.first = true; w.glance = 0; w.turning = -25; w.steer = 0.6f;
     // Paused: back to the game's own view.

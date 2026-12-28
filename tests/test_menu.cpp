@@ -77,9 +77,22 @@ int wmain(int argc, wchar_t** argv) {
 
     // third person: the game's own until somebody asks, and "Off" means off there too
     CHECK(g_settings.lookThird == 0 && g_settings.backAfter == 0 && g_settings.backPace == 5);
+    CHECK(g_settings.brakeThird == 1 && g_settings.nodThird == 0);
     for (int i = 0; i < 40; i++) previewAct(P_THIRD, 0, A_RIGHT);
     CHECK(g_settings.lookThird == 25);
     previewAct(P_THIRD, 1, A_RIGHT); previewAct(P_THIRD, 1, A_RIGHT); previewAct(P_THIRD, 2, A_RIGHT);
+    previewAct(P_THIRD, 3, A_RIGHT); previewAct(P_THIRD, 4, A_RIGHT);
+    CHECK(g_settings.brakeThird == 0 && g_settings.nodThird == 1);
+    g_settings.brakeThird = 1; g_settings.nodThird = 0;
+    loadSettings();
+    CHECK(g_settings.brakeThird == 0 && g_settings.nodThird == 1);
+    // a file from 0.1.3 has one line for speed and braking
+    WritePrivateProfileStringW(L"DriveView", L"FovBrakeThird", nullptr, g_ini);
+    WritePrivateProfileStringW(L"DriveView", L"FovSpeedThird", L"0", g_ini);
+    loadSettings(); CHECK(g_settings.brakeThird == 0);
+    WritePrivateProfileStringW(L"DriveView", L"FovSpeedThird", L"1", g_ini);
+    loadSettings(); CHECK(g_settings.brakeThird == 1);
+    g_settings.nodThird = 0; saveSettings();
     g_settings.backAfter = g_settings.backPace = 0;
     loadSettings();
     CHECK(g_settings.lookThird == 25 && g_settings.backAfter == 2 && g_settings.backPace == 6);

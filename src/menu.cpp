@@ -149,8 +149,8 @@ static void build() {
             addFov(T_FOV_FOOT3, s.fovFootThird);
             addValue(T_SPEED, T_SPEED_H, s.fovSpeed, 0, 25, 1, s.fovSpeed ? format(L"+%d°", (int)s.fovSpeed) : tr(T_OFF)).row.gap = true;
             addValue(T_SPEED_AT, T_SPEED_AT_H, s.fovSpeedAt, 80, 300, 10, format(L"%d km/h", (int)s.fovSpeedAt));
-            addValue(T_BRAKE, T_BRAKE_H, s.fovBrake, 0, 15, 1, s.fovBrake ? format(L"-%d°", (int)s.fovBrake) : tr(T_OFF));
             addChoice(T_SPEED_3, T_SPEED_3_H, s.fovSpeedThird, {T_NO, T_YES});
+            addValue(T_BRAKE, T_BRAKE_H, s.fovBrake, 0, 15, 1, s.fovBrake ? format(L"-%d°", (int)s.fovBrake) : tr(T_OFF));
             break;
         case P_VIEW:
             addChoice(T_ON_FOOT, T_VIEW_ROW_H, s.viewFoot, {T_THIRD, T_FIRST});
@@ -163,6 +163,10 @@ static void build() {
             addValue(T_OUT_BACK, T_OUT_BACK_H, s.backAfter, 0, 10, 1, s.backAfter ? format(tr(T_AFTER), s.backAfter / 2, s.backAfter % 2 * 5) : tr(T_GAME)).row.gap = true;
             addValue(T_OUT_PACE, T_OUT_PACE_H, s.backPace, 1, 10, 1, format(L"%d", (int)s.backPace));
             g_items.back().row.dim = !s.backAfter;
+            addChoice(T_BRAKE, T_OUT_BRAKE_H, s.brakeThird, {T_NO, T_YES}).row.gap = true;
+            g_items.back().row.dim = !s.fovBrake;
+            addChoice(T_OUT_NOD, T_OUT_NOD_H, s.nodThird, {T_NO, T_YES});
+            g_items.back().row.dim = !s.nod;
             break;
         case P_CENTRE:
             addValue(T_SIDE, T_SIDE_H, s.side, -15, 15, 1, s.side ? format(tr(s.side < 0 ? T_TO_LEFT : T_TO_RIGHT), std::abs((int)s.side)) : tr(T_GAME));

@@ -8,7 +8,7 @@ A small plugin for GTA VI on PC. In first person, the view turns a little to the
 
 **[Download](https://github.com/netscaper-74/DriveView/releases/latest)** · [Français](README.fr.md)
 
-> Early version (0.1.3). See [what has been tested](#what-has-been-tested) before you install it.
+> Early version (0.1.4). See [what has been tested](#what-has-been-tested) before you install it.
 
 > **It is off when you install it**, and the game stays as it is. Press **F6** in the game and set **DriveView** to **On**.
 
@@ -20,7 +20,7 @@ A small plugin for GTA VI on PC. In first person, the view turns a little to the
 - **Field of view.** Separate settings on foot and driving, in first and third person, and wider with speed.
 - **First or third person.** Chosen in the menu, on foot, in a car and on a motorcycle. Third person everywhere to begin with, and the launcher's **F7** keeps working. Nothing changes the view by itself.
 - **Braking and motorcycles.** Under hard braking the view closes in and dips a little, as if you were thrown forward. On a motorcycle the horizon can stay level. All of it can be switched off.
-- **Third person camera.** The camera can swing around the car to show you the corner from outside too, and come back behind the car by itself once you let go of the right stick or the mouse. After how long, and how fast, is up to you. Off by default.
+- **Third person camera.** The camera can swing around the car to show you the corner from outside too, and come back behind the car by itself once you let go of the right stick or the mouse. After how long, and how fast, is up to you. Both are off by default. Under hard braking the view closes in there too, and it can dip as in first person.
 - **Camera centring.** In some cars the game sits you a little to the side of the steering wheel. Move the first-person view left or right by hand, or let the mod measure it in each car. Off by default.
 - **Sun reflections (experimental).** Lower them in first person at the wheel to see the road better against the sun. It acts on every reflection, not only the windscreen. Off by default, and needs VISE.
 - **Car.** Automatic indicators, brake lights when stopped and radio volume, on or off without leaving the game. These are [LoronsoDev's mods](#car).
@@ -80,6 +80,8 @@ If the view moves too much for you, raise **Smoothness** first, then lower **In 
 ![Third person camera](docs/third-en.png)
 
 **Looking into corners** is how far the camera swings around the car, which stays where it is on the screen. Quickness, smoothness and dead zone are those of the Corners page. **Back behind the car** acts after you have moved the camera yourself: once you let go and drive, the game brings its own camera back, at the speed you choose. Touch the stick again and it is yours. Standing still, aiming or flying, nothing moves.
+
+**Narrower when braking** and **View dips when braking** are the same two effects as in first person, each on or off here. How strong they are is set on the Field of view and Corners pages.
 
 ### Camera centring
 
