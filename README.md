@@ -1,4 +1,4 @@
-![DriveView: see into the corner](docs/cover.png)
+![DriveView V3: see into the corner, in first and third person](docs/cover.png)
 
 # DriveView
 

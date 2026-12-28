@@ -1,4 +1,4 @@
-![DriveView : regarde dans le virage](docs/cover-fr.png)
+![DriveView V3 : regarde dans le virage, en première et troisième personne](docs/cover-fr.png)
 
 # DriveView
 
