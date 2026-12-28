@@ -1,5 +1,13 @@
 # Changelog
 
+## 3.0.1
+
+- Fixed: in third person, with **Looking into corners** on, hair and beards came loose from the head in a corner and floated beside the car, yours and everybody else's. The game places hair from its own camera, which DriveView does not move; hair now follows the picture
+- Camera centring had the same fault, by a few centimetres
+- Tested outside the game only: tell me if you still see it
+
+Thanks to **skully172**, who found it and worked out exactly when it happens.
+
 ## 3.0.0
 
 A new number for the third big step of DriveView: first the driving camera, then the camera centring, now the third person camera. The mod itself is the same as 0.1.4, so there is no need to update if you already have that one.

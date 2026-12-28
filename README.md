@@ -8,7 +8,7 @@ A small plugin for GTA VI on PC. In first person, the view turns a little to the
 
 **[Download](https://github.com/netscaper-74/DriveView/releases/latest)** · [Français](README.fr.md)
 
-> Version 3.0.0. See [what has been tested](#what-has-been-tested) before you install it.
+> Version 3.0.1. See [what has been tested](#what-has-been-tested) before you install it.
 
 > **It is off when you install it**, and the game stays as it is. Press **F6** in the game and set **DriveView** to **On**.
 
@@ -115,7 +115,8 @@ Delete `DriveView.asi` and the `DriveView` folder beside it.
 | Victory Bogdy | Started the way ViceHook does it, outside the game. **Not yet in the game** |
 | VODKA RDNA | **Not tried** |
 | Narrower view when braking, sun reflections | Added last: tested outside the game only, **not yet in the game** |
-| Camera centring, third person camera | Tested outside the game only, **not yet in the game** |
+| Third person camera | In the game, by a player, who found hair coming loose in corners. The fix in 3.0.1 is tested outside the game only |
+| Camera centring | Tested outside the game only, **not yet in the game** |
 | Outside the game | The camera's arithmetic, every page of the menu, and the finished plugin in a pretend game that drives corners, brakes, pauses and gets out |
 
 ## Troubleshooting
@@ -139,6 +140,8 @@ Once per frame the game makes its picture from its camera, with a single call. D
 
 The code around that call is compared byte by byte before anything is changed. If it is not what the mod knows, the mod leaves it alone. The sun reflections go through a function of VISE that holds two of the game's lighting values, and gives them back when you get out.
 
+Hair and beards are the one thing the game does not place with that picture: it counts them from its own camera. One line of the game that reads the camera's place for them reads the place shown instead, again only if it is what the mod knows. Nothing else reads it.
+
 No file of the game, the launcher or another mod is edited, except the `Enabled` line described above.
 
 ## Building from source
@@ -161,6 +164,8 @@ DriveView is free and open. Use it, change it, build it into your own mod and sh
 
 - **LoronsoDev**, for Auto Indicators, Immersive Lights and Radio Volume, which the Car page switches on and off
 - **Benbass**, for the feedback that led to the third person camera
+- **skully172**, for finding the hair that came loose in corners, and exactly when
+- The authors of larp-more-better, whose notes say which function of the game draws hair
 - **letilav0** for [VISE](https://github.com/letilav0/VISE), and **ViceHook**
 - **benzobak83** for GTA6Wheel, **ACDevkit** for Kerosene and **ChuangHoward902** for first-person-native: their open work shows how the game's vehicle functions and its view are reached
 - **Tsuda Kageyu** for [MinHook](https://github.com/TsudaKageyu/minhook)

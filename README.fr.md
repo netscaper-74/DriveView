@@ -8,7 +8,7 @@ Un petit plugin pour GTA VI sur PC. En première personne, la vue tourne un peu 
 
 **[Télécharger](https://github.com/netscaper-74/DriveView/releases/latest)** · [English](README.md)
 
-> Version 3.0.0. Regarde [ce qui a été testé](#ce-qui-a-été-testé) avant de l'installer.
+> Version 3.0.1. Regarde [ce qui a été testé](#ce-qui-a-été-testé) avant de l'installer.
 
 > **Il est désactivé quand tu l'installes**, et le jeu reste comme il est. Appuie sur **F6** en jeu et mets **DriveView** sur **Activé**.
 
@@ -115,7 +115,8 @@ Supprime `DriveView.asi` et le dossier `DriveView` à côté.
 | Victory Bogdy | Démarré comme le fait ViceHook, hors du jeu. **Pas encore en jeu** |
 | VODKA RDNA | **Pas essayé** |
 | Vue plus serrée au freinage, reflets du soleil | Ajoutés en dernier : testés hors du jeu seulement, **pas encore en jeu** |
-| Centrage de la caméra, caméra en troisième personne | Testés hors du jeu seulement, **pas encore en jeu** |
+| Caméra en troisième personne | En jeu, par un joueur, qui a vu les cheveux se détacher dans les virages. La correction de la 3.0.1 est testée hors du jeu seulement |
+| Centrage de la caméra | Testé hors du jeu seulement, **pas encore en jeu** |
 | Hors du jeu | Les calculs de la caméra, toutes les pages du menu, et le plugin fini dans un faux jeu qui prend des virages, freine, se met en pause et descend de voiture |
 
 ## En cas de problème
@@ -143,6 +144,8 @@ DriveView est libre et gratuit. Tu peux l'utiliser, le modifier, le reprendre da
 
 - **LoronsoDev**, pour Auto Indicators, Immersive Lights et Radio Volume, que la page Voiture active et coupe
 - **Benbass**, pour le retour qui a donné la caméra en troisième personne
+- **skully172**, pour avoir trouvé les cheveux qui se détachaient dans les virages, et exactement quand
+- Les auteurs de larp-more-better, dont les notes disent quelle fonction du jeu dessine les cheveux
 - **letilav0** pour [VISE](https://github.com/letilav0/VISE), et **ViceHook**
 - **benzobak83** pour GTA6Wheel, **ACDevkit** pour Kerosene et **ChuangHoward902** pour first-person-native : leur travail ouvert montre comment atteindre les fonctions des véhicules et la vue du jeu
 - **Tsuda Kageyu** pour [MinHook](https://github.com/TsudaKageyu/minhook)

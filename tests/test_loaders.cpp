@@ -164,6 +164,16 @@ static const float kPlace[4] = {12, 20, 5.9f, 4.2e-44f};  // the last one is no 
 static float g_turnedLeft, g_fov, g_shake;  // g_shake: how much the FOV moved in the last half second
 static float g_aside, g_stray;              // how far to the right of the car the picture was taken, and any other way
 
+// Hair: the place the game's line reads, by the address written in it, as the processor would.
+constexpr uint32_t kHairLine = 0x003B073B, kCameraPlace = 0x0A02CF70;
+static const uint8_t* hairReads() {
+    int32_t distance;
+    memcpy(&distance, g_image + kHairLine + 4, 4);
+    return g_image + kHairLine + 8 + distance;
+}
+static bool g_hairExpected;  // from the moment the mod has had time to take care of it
+static int g_hairLoose;      // pictures in which it was elsewhere than the picture
+
 static SHORT (*g_axis)(void*, int);  // the controller, read by the launcher at every picture
 
 // Draws for a while and keeps what the picture was made from at the end.
@@ -176,7 +186,9 @@ static void drive(float forSeconds) {
         memcpy(g_frame + 0x30, kPlace, 16);
         memcpy(g_frame + 0x50, &fov, 4);
         g_seen = {};
+        memcpy(g_image + kCameraPlace, kPlace, 16);
         g_enter(g_viewport, g_frame);
+        if (g_hairExpected && memcmp(hairReads(), g_seen.place, 16)) g_hairLoose++;
         if (g_axis) g_axis(nullptr, 2);
         float after;
         memcpy(&after, g_frame + 0x50, 4);
@@ -293,6 +305,12 @@ int wmain(int argc, wchar_t** argv) {
 
     CHECK(!sunHeld());
 
+    // The hair line now reads the mod's copy, the rest of the instruction and what follows are as they were.
+    static const uint8_t line[] = {0xC5, 0x79, 0x6F, 0x05, 0x2D}, next[] = {0xC4, 0xC1, 0x20, 0xC6, 0xC2};
+    CHECK(hairReads() != g_image + kCameraPlace && !((uintptr_t)hairReads() & 15));
+    CHECK(!memcmp(g_image + kHairLine, line, 5) && !memcmp(g_image + kHairLine + 8, next, 5));
+    g_hairExpected = true;
+
     if (off) {  // the same drive as below, and nothing of it is the mod's
         w.inside = w.first = true; now = 2;
         w.speed = 80; w.turning = 25; w.steer = -0.6f;
@@ -301,6 +319,7 @@ int wmain(int argc, wchar_t** argv) {
         w.speed = 20;
         drive(0.5f);
         CHECK(g_fov == 43 && wanted == -1);
+        CHECK(!g_hairLoose && !memcmp(hairReads(), kPlace, 16));
         printf("off: %d checks, %d failed\n", g_all, g_bad);
         TerminateProcess(GetCurrentProcess(), g_bad != 0);
     }
@@ -398,6 +417,8 @@ int wmain(int argc, wchar_t** argv) {
         WaitForSingleObject(script, 2000);
         drive(2.f); CHECK(std::fabs(g_turnedLeft) < 0.2f && !sunHeld());
     }
+    printf("  hair:       loose in %d pictures\n", g_hairLoose);
+    CHECK(!g_hairLoose);
     printf("%ls: %d checks, %d failed\n", argv[1], g_all, g_bad);
     fflush(stdout);
     TerminateProcess(GetCurrentProcess(), g_bad != 0);  // the mod's threads never end by themselves

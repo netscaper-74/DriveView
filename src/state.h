@@ -10,7 +10,7 @@
 #include <atomic>
 #include <cstdint>
 
-#define DV_VERSION "3.0.0"
+#define DV_VERSION "3.0.1"
 
 namespace dv {
 
@@ -88,6 +88,7 @@ extern std::atomic<int> g_gameState;
 
 // hook.cpp
 bool installCameraHook(uint8_t* image);
+bool installHairFix(uint8_t* image);     // after the first picture; false: ask again
 extern std::atomic<bool> g_cameraHooked;
 
 }  // namespace dv

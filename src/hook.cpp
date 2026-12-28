@@ -9,6 +9,7 @@
 #include "camera.h"
 #include "live.h"
 #include <cstring>
+#include <emmintrin.h>
 #include <initializer_list>
 
 namespace dv {
@@ -21,6 +22,15 @@ constexpr uint32_t kCall = 0x04A24896, kViewport = 0x00874E80;
 static const uint8_t kBefore[] = {0x48, 0x89, 0xF1, 0x48, 0x89, 0xFA, 0x48, 0x89, 0x86, 0x70, 0x08, 0x00, 0x00};
 static const uint8_t kAfter[] = {0xC5, 0xF8, 0x28, 0x74, 0x24, 0x30};
 constexpr int kPlaceAt = 0x30, kFovAt = 0x50;
+
+// Hair and beards are the one thing in the picture that the game does not place with this viewport: it counts them from
+// its own camera, then draws them with the viewport. With the camera moved they came loose from the head, by as much as it
+// had moved. The one line that reads the camera's place for them reads the place shown instead.
+// (Which function draws the hair is known from larp-more-better's notes.)
+constexpr uint32_t kHairReads = 0x003B073B, kCameraPlace = 0x0A02CF70;
+static const uint8_t kHairLine[] = {0xC5, 0x79, 0x6F, 0x05};  // vmovdqa xmm8,[rip+....]
+static __m128i* g_placeShown;        // null until there is room for it
+static std::atomic<bool> g_placeKnown{false};
 
 typedef uint64_t (*MakeViewport)(void* viewport, uint8_t* frame, uint64_t c, uint64_t d);
 static MakeViewport g_next;
@@ -49,6 +59,13 @@ static Tuning tuningFor(const Drive& d) {
     return t;
 }
 
+// All 16 bytes at once: the fourth number says in which square of the map the three others are counted.
+static void show(const uint8_t* place) {
+    if (!g_placeShown) return;
+    _mm_store_si128(g_placeShown, _mm_loadu_si128((const __m128i*)place));
+    g_placeKnown = true;
+}
+
 static float secondsSinceLast() {
     static LARGE_INTEGER rate, last;
     LARGE_INTEGER now;
@@ -70,7 +87,7 @@ static uint64_t makeViewport(void* viewport, uint8_t* frame, uint64_t c, uint64_
     memcpy(basis, frame, sizeof(basis));
     memcpy(place, frame + kPlaceAt, sizeof(place));
     memcpy(&fov, frame + kFovAt, 4);
-    if (!std::isfinite(fov) || !isBasis(basis)) return next(viewport, frame, c, d);
+    if (!std::isfinite(fov) || !isBasis(basis)) { show(frame + kPlaceAt); return next(viewport, frame, c, d); }
 
     float turned[12];
     memcpy(turned, basis, sizeof(turned));
@@ -90,6 +107,7 @@ static uint64_t makeViewport(void* viewport, uint8_t* frame, uint64_t c, uint64_
     memcpy(frame, turned, sizeof(turned));
     memcpy(frame + kPlaceAt, moved, sizeof(moved));
     memcpy(frame + kFovAt, &wider, 4);
+    show(frame + kPlaceAt);
     const uint64_t r = next(viewport, frame, c, d);
     memcpy(frame, basis, sizeof(basis));
     memcpy(frame + kPlaceAt, place, sizeof(place));
@@ -156,9 +174,42 @@ bool installCameraHook(uint8_t* image) {
     FlushInstructionCache(GetCurrentProcess(), jump, 14);
 
     g_next = (MakeViewport)target;
+    if (uint8_t* const room = pageNear(image + kHairReads)) g_placeShown = (__m128i*)(room + (kCameraPlace & 0xFF));
     if (!replaceCall(site, (int32_t)(jump - (site + 5)))) { logLine("camera: the game's code could not be changed"); return false; }
     g_cameraHooked = true;
     logLine("camera: ready%s", target == image + kViewport ? "" : ", after the launcher's own field of view");
+    return true;
+}
+
+// Once the place shown is known. The new address ends with the same byte as the old one, so that what changes lies within
+// eight aligned bytes and is written at once: the game may be drawing hair at this very moment.
+bool installHairFix(uint8_t* image) {
+    static bool done = false;
+    if (done || !g_cameraHooked) return true;
+    if (g_placeShown && !g_placeKnown) return false;  // no picture yet: ask again
+    done = true;
+    uint8_t* const line = image + kHairReads;
+    uint8_t* const after = line + 8;
+    int32_t distance;
+    memcpy(&distance, line + 4, 4);
+    if (memcmp(line, kHairLine, sizeof(kHairLine)) || after + distance != image + kCameraPlace) {
+        logLine("hair: the game's code is not what the mod knows, hair may come loose when the camera swings around the car");
+        return true;
+    }
+    const int64_t to = (uint8_t*)g_placeShown - after;
+    if (!g_placeShown || to != (int32_t)to || (uint8_t)to != (uint8_t)distance) { logLine("hair: no room near the game's code"); return true; }
+    const int32_t to32 = (int32_t)to;
+    static_assert(((kHairReads + 5) & 7) == 0);
+    uint8_t* const block = line + 5;
+    uint64_t want;
+    memcpy(&want, block, 8);
+    memcpy(&want, (const uint8_t*)&to32 + 1, 3);
+    DWORD old, ignored;
+    if (!VirtualProtect(block, 8, PAGE_EXECUTE_READWRITE, &old)) { logLine("hair: the game's code could not be changed"); return true; }
+    InterlockedExchange64((volatile LONG64*)block, (LONG64)want);
+    VirtualProtect(block, 8, old, &ignored);
+    FlushInstructionCache(GetCurrentProcess(), line, 8);
+    logLine("hair: follows the camera");
     return true;
 }
 

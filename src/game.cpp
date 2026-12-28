@@ -340,11 +340,12 @@ void scriptMain(const Host& host, uint8_t* image) {
     g_gameState = GAME_READY;
     logLine("script: running, through %s", host.name);
 
-    bool wantedFirst = false;
+    bool wantedFirst = false, hair = false;
     DWORD changed = 0;
     while (!g_stop) {
         host.wait(0);
         const DWORD now = GetTickCount();
+        if (!hair) hair = installHairFix(image);
         const Drive d = look(now);
         const bool on = g_settings.enabled;
         g_live.write(on ? d : Drive{});  // off: the view goes back to the game's, as in a pause
