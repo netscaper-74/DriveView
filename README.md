@@ -8,7 +8,7 @@ A small plugin for GTA VI on PC. In first person, the view turns a little to the
 
 **[Download](https://github.com/netscaper-74/DriveView/releases/latest)** · [Français](README.fr.md)
 
-> Early version (0.1.2). See [what has been tested](#what-has-been-tested) before you install it.
+> Early version (0.1.3). See [what has been tested](#what-has-been-tested) before you install it.
 
 > **It is off when you install it**, and the game stays as it is. Press **F6** in the game and set **DriveView** to **On**.
 
@@ -20,6 +20,7 @@ A small plugin for GTA VI on PC. In first person, the view turns a little to the
 - **Field of view.** Separate settings on foot and driving, in first and third person, and wider with speed.
 - **First or third person.** Chosen in the menu, on foot, in a car and on a motorcycle. Third person everywhere to begin with, and the launcher's **F7** keeps working. Nothing changes the view by itself.
 - **Braking and motorcycles.** Under hard braking the view closes in and dips a little, as if you were thrown forward. On a motorcycle the horizon can stay level. All of it can be switched off.
+- **Third person camera.** The camera can swing around the car to show you the corner from outside too, and come back behind the car by itself once you let go of the right stick or the mouse. After how long, and how fast, is up to you. Off by default.
 - **Camera centring.** In some cars the game sits you a little to the side of the steering wheel. Move the first-person view left or right by hand, or let the mod measure it in each car. Off by default.
 - **Sun reflections (experimental).** Lower them in first person at the wheel to see the road better against the sun. It acts on every reflection, not only the windscreen. Off by default, and needs VISE.
 - **Car.** Automatic indicators, brake lights when stopped and radio volume, on or off without leaving the game. These are [LoronsoDev's mods](#car).
@@ -74,6 +75,12 @@ If the view moves too much for you, raise **Smoothness** first, then lower **In 
 
 ![View](docs/view-en.png)
 
+### Third person camera
+
+![Third person camera](docs/third-en.png)
+
+**Looking into corners** is how far the camera swings around the car, which stays where it is on the screen. Quickness, smoothness and dead zone are those of the Corners page. **Back behind the car** acts after you have moved the camera yourself: once you let go and drive, the game brings its own camera back, at the speed you choose. Touch the stick again and it is yours. Standing still, aiming or flying, nothing moves.
+
 ### Camera centring
 
 ![Camera centring](docs/centre-en.png)
@@ -106,7 +113,7 @@ Delete `DriveView.asi` and the `DriveView` folder beside it.
 | Victory Bogdy | Started the way ViceHook does it, outside the game. **Not yet in the game** |
 | VODKA RDNA | **Not tried** |
 | Narrower view when braking, sun reflections | Added last: tested outside the game only, **not yet in the game** |
-| Camera centring | Tested outside the game only, **not yet in the game** |
+| Camera centring, third person camera | Tested outside the game only, **not yet in the game** |
 | Outside the game | The camera's arithmetic, every page of the menu, and the finished plugin in a pretend game that drives corners, brakes, pauses and gets out |
 
 ## Troubleshooting
@@ -126,7 +133,7 @@ DriveView runs inside the game's process, reads the keyboard and the controller 
 
 ## How it works
 
-Once per frame the game makes its picture from its camera, with a single call. DriveView puts itself in front of that call, in memory only: it turns and widens the view for the picture, then puts everything back. The game's own camera does not move, so aiming and the right stick work as before. When a launcher already uses that call for its own field of view, DriveView calls it in turn.
+Once per frame the game makes its picture from its camera, with a single call. DriveView puts itself in front of that call, in memory only: it turns and widens the view for the picture, then puts everything back. The game's own camera does not move, so aiming and the right stick work as before. Only **Back behind the car** moves it, by asking the game to do so with one of its own functions, and that is why it keeps clear of walls. When a launcher already uses that call for its own field of view, DriveView calls it in turn.
 
 The code around that call is compared byte by byte before anything is changed. If it is not what the mod knows, the mod leaves it alone. The sun reflections go through a function of VISE that holds two of the game's lighting values, and gives them back when you get out.
 
@@ -151,6 +158,7 @@ DriveView is free and open. Use it, change it, build it into your own mod and sh
 ## Thanks
 
 - **LoronsoDev**, for Auto Indicators, Immersive Lights and Radio Volume, which the Car page switches on and off
+- **Benbass**, for the feedback that led to the third person camera
 - **letilav0** for [VISE](https://github.com/letilav0/VISE), and **ViceHook**
 - **benzobak83** for GTA6Wheel, **ACDevkit** for Kerosene and **ChuangHoward902** for first-person-native: their open work shows how the game's vehicle functions and its view are reached
 - **Tsuda Kageyu** for [MinHook](https://github.com/TsudaKageyu/minhook)

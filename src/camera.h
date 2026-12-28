@@ -42,10 +42,14 @@ struct Drive {            // what the game says, once per frame
     bool atWheel = false; // driving a car, not riding in it
     float wheel = 0;      // how far the steering wheel is to the right of the camera, metres; 0 when not known
     float ahead[3] = {};  // where the vehicle points
+    bool flying = false;  // a helicopter or a plane
+    bool looking = false; // third person: the player has just moved the camera, it is theirs
+    float away = 0;       // third person: from the camera to the vehicle, metres; 0 when not known
 };
 
 struct Tuning {
     float look = 0;              // the most the camera turns, for this vehicle
+    float lookThird = 0;         // ... and how far it swings around the vehicle in third person
     float lookFast = 5, lookBack = 5;   // 1 .. 10
     float lookFrom = 10;         // km/h
     float still = 0;             // dead zone, 0 .. 1
@@ -60,7 +64,10 @@ struct Tuning {
     float side = 0;              // ... and this much further to the right, metres
 };
 
-struct Shift { float yaw = 0, pitch = 0, fov = 0, horizon = 0, side = 0; };
+struct Shift { float yaw = 0, pitch = 0, fov = 0, horizon = 0, side = 0, reach = 0; };
+
+// In third person the camera turns around a point a little before the vehicle: more of the corner, less of the car.
+constexpr float kReach = 0.75f;
 
 inline float paceOf(float setting) { return 1.6f + 1.15f * clampf(setting, 1.f, 10.f); }  // 1: lazy, 10: at once
 
@@ -79,21 +86,28 @@ inline float beyond(float corner, float still) {
 
 struct Camera {
     Follow yaw, nod, base, faster, braking, level, across;
-    float corner = 0;
+    float corner = 0, reach = 0;
     bool wasFirst = false;
 
     Shift step(const Drive& d, const Tuning& t, float dt) {
         dt = clampf(dt, 0.f, 0.1f);
         const bool inside = d.live && d.vehicle && d.first;
+        const bool outside = d.live && d.vehicle && !d.first && !d.flying && d.away > 0;
         const float forward = d.speed > 0 ? d.speed : 0.f;
 
         float look = 0, most = 120;  // degrees per second
-        if (inside && !d.busy) {
+        if ((inside || outside) && !d.busy) {
             // Averaged over a moment, a quick left-right cancels itself out while a real corner stays.
             corner += (cornerOf(d) - corner) * (t.smooth > 0 ? 1.f - std::exp(-dt / (0.06f * t.smooth)) : 1.f);
-            look = t.look * beyond(corner, t.still) * smoothstep(t.lookFrom, t.lookFrom + 35.f, forward);
-            look *= 1.f - smoothstep(12.f, 35.f, std::fabs(d.glance));  // the player looks elsewhere: let them
-            if (std::fabs(d.glance) < 12.f) most = 90.f / (1.f + 0.4f * t.smooth);
+            look = (d.first ? t.look : t.lookThird) * beyond(corner, t.still) * smoothstep(t.lookFrom, t.lookFrom + 35.f, forward);
+            if (d.first) {
+                look *= 1.f - smoothstep(12.f, 35.f, std::fabs(d.glance));  // the player looks elsewhere: let them
+                if (std::fabs(d.glance) < 12.f) most = 90.f / (1.f + 0.4f * t.smooth);
+            } else {
+                // The game's own camera trails behind in a corner: only what is far aside is the player's doing.
+                look *= d.looking ? 0.f : 1.f - smoothstep(35.f, 70.f, std::fabs(d.glance));
+                most = 90.f / (1.f + 0.4f * t.smooth);
+            }
         } else corner = 0;
         const bool out = std::fabs(look) > std::fabs(yaw.at) && look * yaw.at >= 0;
         yaw.step(look, paceOf(out ? t.lookFast : t.lookBack), dt, most);
@@ -108,8 +122,10 @@ struct Camera {
             wasFirst = d.first;
             base.set(d.live ? t.fov : 0.f);
             across.set(seat);
-            if (!d.first) { yaw.set(0); nod.set(0); level.set(0); }
+            yaw.set(0); nod.set(0); level.set(0);
+            reach = 0;
         }
+        if (outside) reach = reach > 0 ? reach + (d.away * kReach - reach) * (1.f - std::exp(-dt / 0.1f)) : d.away * kReach;
         base.step(d.live && !d.busy ? t.fov : 0.f, 7.f, dt);
         const bool widens = d.live && d.vehicle && !d.busy && (d.first || t.fovSpeedThird);
         faster.step(widens ? t.fovSpeed * smoothstep(30.f, t.fovSpeedAt > 40 ? t.fovSpeedAt : 40.f, forward) : 0.f, 2.5f, dt);
@@ -120,6 +136,7 @@ struct Camera {
 
         Shift s;
         s.side = across.at;
+        s.reach = d.first ? 0.f : reach;  // the last known counts while the view swings back
         s.yaw = yaw.at; s.pitch = nod.at; s.fov = base.at + faster.at + braking.at; s.horizon = level.at;
         return s;
     }
@@ -169,6 +186,11 @@ inline void slide(float* place, const float* ahead, const float* basis, float me
     const float length = std::sqrt(dot3(r, r));
     if (!(length > 0.5f && length < 1.1f) || std::fabs(metres) < 0.0005f) return;
     for (int i = 0; i < 3; i++) place[i] += r[i] / length * metres;
+}
+// The view has turned from one basis to the other: moves the camera so that what is that far ahead stays where it was.
+inline void orbit(float* place, const float* before, const float* after, float metres) {
+    if (!(metres > 0.f && metres < 40.f)) return;
+    for (int i = 0; i < 3; i++) place[i] += (before[4 + i] - after[4 + i]) * metres;
 }
 
 }  // namespace dv

@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.1.3
+
+Thanks to **Benbass** for the feedback behind this version. I read and take all feedback, so keep it coming.
+
+- New page, **Third person camera**
+- Looking into corners from outside: the camera swings around the car, up to 25 degrees, and the car stays where it is on the screen
+- Back behind the car: once you let go of the right stick or the mouse, the camera comes back by itself, after 0.5 to 5 seconds and at the speed you choose
+- Both are off by default. They are tested outside the game only so far: tell me how it goes
+
 ## 0.1.2
 
 - New page, **Camera centring**: in some cars the game puts the first-person camera a little to the side of the steering wheel. Move it left or right by hand, up to 15 cm, or let the mod measure it in each car

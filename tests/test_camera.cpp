@@ -1,5 +1,6 @@
 // The camera's arithmetic, without the game.
 #include "live.h"
+#include "pads.h"
 #include "view.h"
 #include <cstdio>
 #include <cstring>
@@ -170,6 +171,67 @@ int main() {
         }
         Camera f; Drive o = d; o.first = false; run(f, o, z, 1); o.first = true;
         CHECK(std::fabs(f.step(o, z, 1 / 60.f).side) > 0.29f);  // from the other view: there at once
+    }
+    {   // third person: the camera swings around the car, only if wanted, and lets go for the player
+        Tuning z = t; z.lookThird = 10;
+        Drive d = car; d.first = false; d.away = 6; d.speed = 80; d.steer = -1; d.turning = 30; d.glance = -20;  // the game's camera trails
+        Camera a; const Shift s = run(a, d, z, 2);
+        CHECK(s.yaw > 7.5f && s.yaw <= 10.01f && std::fabs(s.reach - 4.5f) < 0.01f && s.pitch == 0);
+        Drive e = d; e.steer = 1; e.turning = -30; Camera b; CHECK(std::fabs(run(b, e, z, 2).yaw + s.yaw) < 0.01f);
+        for (int k = 0; k < 6; k++) {
+            Camera c; Drive o = d; Tuning y = z;
+            if (k == 0) y.lookThird = 0;
+            if (k == 1) o.away = 0;       // not known how far
+            if (k == 2) o.flying = true;
+            if (k == 3) o.busy = true;
+            if (k == 4) o.looking = true;
+            if (k == 5) o.glance = 100;
+            CHECK(run(c, o, y, 2).yaw == 0);
+        }
+        d.looking = true; float last = s.yaw, most = 0;  // the stick is touched in the middle of a corner
+        for (int i = 0; i < 90; i++) { const Shift n = a.step(d, z, 1 / 60.f); most = std::fmax(most, std::fabs(n.yaw - last) * 60); CHECK(n.reach > 4.4f); last = n.yaw; }
+        CHECK(std::fabs(last) < 0.1f && most <= 90.1f);
+        d.looking = false; run(a, d, z, 2); d.first = true;
+        CHECK(a.step(d, z, 1 / 60.f).yaw < 3 && a.step(d, z, 1 / 60.f).reach == 0);  // into the other view: starts afresh
+    }
+    {   // what it swings around stays where it was in the picture, at the same distance
+        float m[12] = {1, 0, 0, 7, 0, 1, 0, 8, 0, 0, 1, 9}, before[12], p[4] = {10, 20, 5, 1234};
+        spin(m + 4, m + 8, -12);  // looking down a little
+        memcpy(before, m, sizeof(m));
+        Shift s; s.yaw = 10; turnBasis(m, s); orbit(p, before, m, 4.5f);
+        for (int i = 0; i < 3; i++) CHECK(std::fabs(p[i] + m[4 + i] * 4.5f - ((i == 0 ? 10 : i == 1 ? 20 : 5) + before[4 + i] * 4.5f)) < 0.0001f);
+        CHECK(p[0] > 10.7f && p[3] == 1234);  // looking left, from the right
+        float q[3] = {1, 2, 3}; orbit(q, before, m, 0); CHECK(q[0] == 1 && q[1] == 2 && q[2] == 3);
+    }
+    {   // back behind the car: once the stick is let go, after the time chosen, and no more than needed
+        const float dt = 1 / 60.f;
+        ReturnKeeper k; int asked = 0; float in = 0;
+        const auto go = [&](float seconds, bool touched, bool busy, float glance, float speed, float after) {
+            asked = 0;
+            for (int i = 0; i < seconds * 60; i++) if (const float r = k.step(touched, busy, glance, speed, after, 5, dt)) { asked++; in = r; }
+        };
+        go(5, false, false, 60, 80, 1); CHECK(!asked);             // never touched: the game's own business
+        go(1, true, false, 90, 80, 1); CHECK(!asked && k.looking());
+        go(0.9f, false, false, 90, 80, 1); CHECK(!asked);
+        go(0.2f, false, false, 90, 80, 1); CHECK(asked == 1 && in > 0.5f && in < 0.8f && !k.looking());
+        go(0.5f, false, false, 3, 80, 1); CHECK(!asked && !k.turned);  // it is back
+        go(1, true, false, 90, 80, 1); go(10, false, false, 90, 80, 1); CHECK(asked == 3 && !k.turned);  // it does not come: three times, no more
+        go(1, true, false, 90, 80, 0); go(10, false, false, 90, 80, 0); CHECK(!asked && k.looking());     // left to the game
+        go(0.1f, true, false, 90, 0, 1); go(10, false, false, 90, 0, 1); CHECK(!asked);                   // standing still
+        go(0.1f, false, false, 90, 30, 1); CHECK(asked == 1);                                             // driving off
+        go(0.3f, true, false, 90, 30, 1); go(3, false, true, 90, 30, 1); CHECK(!asked);                   // aiming
+        go(0.9f, false, false, 90, 30, 1); CHECK(!asked); go(0.2f, false, false, 90, 30, 1); CHECK(asked == 1);
+        ReturnKeeper slow, fast; float a = 0, b = 0;
+        slow.step(true, false, 90, 80, 0.5f, 1, dt); fast.step(true, false, 90, 80, 0.5f, 10, dt);
+        for (int i = 0; i < 40; i++) { a = std::fmax(a, slow.step(false, false, 90, 80, 0.5f, 1, dt)); b = std::fmax(b, fast.step(false, false, 90, 80, 0.5f, 10, dt)); }
+        CHECK(a > 1.2f && a <= 2.5f && b >= 0.25f && b < 0.5f);
+    }
+    {   // the right stick, not the left one, not a worn one
+        uint8_t ds5[64] = {1, 128, 128, 128, 128}, bt[78] = {0x31, 0, 128, 128, 128, 128};
+        CHECK(!isLooking(PAD_DUALSENSE, ds5, 64) && !isLooking(PAD_DUALSENSE, bt, 78) && !isLooking(PAD_NONE, ds5, 64));
+        ds5[1] = 0; ds5[3] = 140; CHECK(!isLooking(PAD_DUALSENSE, ds5, 64));
+        ds5[3] = 190; bt[5] = 40; CHECK(isLooking(PAD_DUALSENSE, ds5, 64) && isLooking(PAD_DUALSENSE, bt, 78));
+        CHECK(!isLooking(3000, -3000) && isLooking(-32768, -32768) && isLooking(0, 12000));
     }
     {   // to the right of the car, whichever way it points and wherever the player looks
         const float level[12] = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0};

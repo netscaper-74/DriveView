@@ -10,7 +10,7 @@
 #include <atomic>
 #include <cstdint>
 
-#define DV_VERSION "0.1.2"
+#define DV_VERSION "0.1.3"
 
 namespace dv {
 
@@ -29,6 +29,7 @@ struct Settings {
     std::atomic<int> enabled;                                                       // off: the game is left as it is
     std::atomic<int> lookCar, lookBike, lookFast, lookBack, lookFrom;               // the camera turns into corners
     std::atomic<int> lookStill, lookSmooth;                                         // ... not for small corrections, calmly
+    std::atomic<int> lookThird, backAfter, backPace;                                // third person: corners, back behind the car
     std::atomic<int> fovCarFirst, fovCarThird, fovFootFirst, fovFootThird;          // degrees added to the game's
     std::atomic<int> fovSpeed, fovSpeedAt, fovBrake, fovSpeedThird;                 // ... more with speed, less when braking
     std::atomic<int> nod, horizon;                                                  // braking, motorcycles
@@ -53,6 +54,7 @@ extern std::atomic<HWND> g_gameWindow;
 // Last state seen from the controllers, before any filtering.
 extern std::atomic<uint32_t> g_padHid, g_padXInput[4], g_padSdl;
 extern std::atomic<DWORD> g_padSeen, g_padHidSeen;
+extern std::atomic<DWORD> g_lookAt;      // when the right stick or the mouse last turned the camera, 0: never
 
 // main.cpp
 void logLine(const char* fmt, ...);

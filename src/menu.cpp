@@ -41,7 +41,7 @@ static int currentStyle() {
     for (int k = 0; k < kStyleCount; k++) {
         const Style& t = kStyles[k];
         if (s.lookCar == t.lookCar && s.lookBike == t.lookBike && s.fovSpeed == t.fovSpeed && s.fovBrake == t.fovBrake &&
-            s.nod == t.nod &&
+            s.nod == t.nod && (k != 0 || s.lookThird == 0) &&
             (k == 0 || (s.lookFast == t.lookFast && s.lookBack == t.lookBack))) return k;
     }
     return -1;
@@ -51,6 +51,7 @@ static void setStyle(int k) {
     Settings& s = g_settings;
     s.lookCar = t.lookCar; s.lookBike = t.lookBike; s.lookFast = t.lookFast; s.lookBack = t.lookBack;
     s.fovSpeed = t.fovSpeed; s.fovBrake = t.fovBrake; s.nod = t.nod;
+    if (!k) s.lookThird = 0;  // off is off, from outside too
 }
 
 // ---------------------------------------------------------------- pages
@@ -118,6 +119,8 @@ static void build() {
             g_items.back().row.dim = off;
             addPage(P_VIEW, T_VIEW, T_VIEW_H);
             g_items.back().row.dim = off;
+            addPage(P_THIRD, T_OUTSIDE, T_OUTSIDE_H);
+            g_items.back().row.dim = off;
             addPage(P_CENTRE, T_CENTRE, T_CENTRE_H);
             g_items.back().row.dim = off;
             addPage(P_MODS, T_MODS, T_MODS_H);
@@ -155,6 +158,12 @@ static void build() {
             addChoice(T_BIKE, T_VIEW_ROW_H, s.viewBike, {T_THIRD, T_FIRST});
             addValue(T_SUN, T_SUN_H, s.sunGlass, 0, 100, 10, s.sunGlass < 100 ? format(L"%d %%", (int)s.sunGlass) : tr(T_GAME)).row.gap = true;
             break;
+        case P_THIRD:
+            addValue(T_CORNERS, T_OUT_LOOK_H, s.lookThird, 0, 25, 1, s.lookThird ? format(L"%d°", (int)s.lookThird) : tr(T_OFF));
+            addValue(T_OUT_BACK, T_OUT_BACK_H, s.backAfter, 0, 10, 1, s.backAfter ? format(tr(T_AFTER), s.backAfter / 2, s.backAfter % 2 * 5) : tr(T_GAME)).row.gap = true;
+            addValue(T_OUT_PACE, T_OUT_PACE_H, s.backPace, 1, 10, 1, format(L"%d", (int)s.backPace));
+            g_items.back().row.dim = !s.backAfter;
+            break;
         case P_CENTRE:
             addValue(T_SIDE, T_SIDE_H, s.side, -15, 15, 1, s.side ? format(tr(s.side < 0 ? T_TO_LEFT : T_TO_RIGHT), std::abs((int)s.side)) : tr(T_GAME));
             addChoice(T_WHEEL, T_WHEEL_H, s.wheelCentre, {T_NO, T_YES});
@@ -180,7 +189,7 @@ static void build() {
 
 static MenuView currentView() {
     build();
-    static const int titles[P_COUNT] = {0, T_CORNERS, T_FOV, T_VIEW, T_CENTRE, T_MODS, T_OPTIONS};
+    static const int titles[P_COUNT] = {0, T_CORNERS, T_FOV, T_VIEW, T_OUTSIDE, T_CENTRE, T_MODS, T_OPTIONS};
     MenuView v;
     v.title = g_page == P_MAIN ? L"DriveView" : tr(titles[g_page]);
     const int state = g_gameState;
@@ -198,7 +207,7 @@ static void drawNow() {
     if (!gameArea(r, scale)) return;
     static const float sizes[] = {0.8f, 1.f, 1.3f};
     scale *= sizes[std::clamp((int)g_settings.menuSize, 0, 2)];
-    scale = min(scale, min((r.right - r.left) / 620.f, (r.bottom - r.top) / 482.f));  // always fits
+    scale = min(scale, min((r.right - r.left) / 620.f, (r.bottom - r.top) / 514.f));  // always fits
     SIZE s;
     // On the left: the middle of the screen stays free, to see the effect of what is being changed.
     if (HBITMAP b = drawMenu(currentView(), scale, s))

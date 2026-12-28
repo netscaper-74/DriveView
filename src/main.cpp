@@ -22,6 +22,9 @@ const Field kFields[] = {
     {L"LookFromKmh", &Settings::lookFrom, 0, 80, 10},
     {L"DeadZone", &Settings::lookStill, 0, 50, 15},
     {L"Smoothness", &Settings::lookSmooth, 0, 10, 5},
+    {L"LookThird", &Settings::lookThird, 0, 25, 0},
+    {L"ThirdReturn", &Settings::backAfter, 0, 10, 0},  // half seconds, 0: the game's own
+    {L"ThirdReturnSpeed", &Settings::backPace, 1, 10, 5},
     {L"FovCarFirst", &Settings::fovCarFirst, -10, 50, 0},
     {L"FovCarThird", &Settings::fovCarThird, -10, 50, 0},
     {L"FovFootFirst", &Settings::fovFootFirst, -10, 50, 0},
@@ -50,7 +53,7 @@ std::atomic<bool> g_menuOpen{false};
 std::atomic<DWORD> g_drainUntil{0};
 std::atomic<HWND> g_gameWindow{nullptr};
 std::atomic<uint32_t> g_padHid{0}, g_padXInput[4], g_padSdl{0};
-std::atomic<DWORD> g_padSeen{0}, g_padHidSeen{0};
+std::atomic<DWORD> g_padSeen{0}, g_padHidSeen{0}, g_lookAt{0};
 
 static HMODULE g_self;
 wchar_t g_plugins[MAX_PATH], g_ini[MAX_PATH];

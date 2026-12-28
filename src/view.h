@@ -67,4 +67,30 @@ struct WheelGauge {
     }
 };
 
+// Third person: the player has moved the camera with the stick or the mouse. Some time after they let go, the game is
+// asked to bring it back behind the vehicle, by its own means.
+struct ReturnKeeper {
+    bool turned = false;
+    float quiet = 0;  // seconds since the last touch, or less while a return is under way
+    int asked = 0;
+    float glance = 0;
+
+    bool looking() const { return turned && (quiet < 0.6f || std::fabs(glance) > 25.f) && !asked; }
+    // after: seconds, 0 leaves it to the game. pace: 1 .. 10. The answer: 0, or in how many seconds it has to be back.
+    float step(bool touched, bool busy, float aside, float speed, float after, float pace, float dt) {
+        glance = aside;
+        if (touched) { turned = true; quiet = 0; asked = 0; return 0; }
+        if (busy) { quiet = 0; return 0; }
+        quiet += dt;
+        if (!turned || quiet < 0.25f) return 0;
+        if (std::fabs(glance) < 8.f) { turned = false; return 0; }
+        if (after <= 0 || speed < 10.f || quiet < after) return 0;  // standing still, they may look at their car
+        if (asked == 3) { turned = false; return 0; }               // this game does not do it: leave it alone
+        asked++;
+        const float seconds = clampf(std::fabs(glance) / (40.f + 20.f * clampf(pace, 1.f, 10.f)), 0.25f, 2.5f);
+        quiet = after - seconds - 0.3f;
+        return seconds;
+    }
+};
+
 }  // namespace dv

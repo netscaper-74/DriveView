@@ -30,9 +30,10 @@ static Native
     nBehind{0x02FB2A5D701F2DB0, "IS_GAMEPLAY_CAM_LOOKING_BEHIND"}, nAim{0x46F61F889670BA90, "IS_AIM_CAM_ACTIVE"},
     nGlance{0xFB7667553B540AC9, "GET_GAMEPLAY_CAM_RELATIVE_HEADING"},
     nPart{0x3893EDB145357016, "GET_ENTITY_BONE_INDEX_BY_NAME"}, nPartAt{0xCB97E35A7D305AF1, "GET_WORLD_POSITION_OF_ENTITY_BONE"},
-    nCameraAt{0xF467A691A6ACDFDF, "GET_GAMEPLAY_CAM_COORD"}, nFrom{0xD3651963B68394E5, "GET_OFFSET_FROM_ENTITY_GIVEN_WORLD_COORDS"};
+    nCameraAt{0xF467A691A6ACDFDF, "GET_GAMEPLAY_CAM_COORD"}, nFrom{0xD3651963B68394E5, "GET_OFFSET_FROM_ENTITY_GIVEN_WORLD_COORDS"},
+    nTilt{0x57FC07D866552144, "GET_GAMEPLAY_CAM_RELATIVE_PITCH"}, nReturn{0x9DE5429C2D9AB686, "_CAM_SET_GAMEPLAY_RELATIVE_HEADING_AND_PITCH"};
 constexpr uint32_t kSteering = 0x74D5E091, kSteeringWheel = 0x4EFA9C74;  // the game's hashes of "steering" and "steeringwheel"
-constexpr int kMotorcycle = 8, kBicycle = 13;
+constexpr int kMotorcycle = 8, kBicycle = 13, kHelicopter = 15, kPlane = 16;
 
 struct Entity {  // 16 bytes in this game
     uint64_t a = 0, b = 0;
@@ -177,6 +178,64 @@ static float wheelAside(const Entity& vehicle, const Drive& d, DWORD now) {
     return gauge.known() ? gauge.at : 0;
 }
 
+// ---------------------------------------------------------------- third person
+
+static float number(Native& n) {  // one that answers with a single number, 0 if it does not
+    uint64_t r[4];
+    float v = 0;
+    if (call(n, nullptr, 0, r)) memcpy(&v, r, 4);
+    return std::isfinite(v) ? v : 0.f;
+}
+
+// How far the camera is from the vehicle, and the way back behind it once the player has let go of the stick. That
+// way is the game's own: it keeps clear of walls, and the stick takes over whenever it is touched.
+static void fromOutside(const Entity& vehicle, Drive& d, DWORD now, float dt) {
+    static Entity last;
+    static ReturnKeeper keeper;
+    static float away = 0, tilt = 0;
+    static bool tiltKnown = false, tried = false;
+    static DWORD tiltAt = 0;
+    static int lines = 0;
+    const Settings& s = g_settings;
+    if (!(vehicle == last)) { last = vehicle; keeper = {}; away = 0; tiltKnown = false; }
+    if (!s.enabled || d.first || d.flying || !d.live || (!s.lookThird && !s.backAfter)) { keeper = {}; away = 0; return; }
+
+    d.glance = number(nGlance) * kDeg;
+    uint64_t r[4];
+    if (s.lookThird) {
+        float far_ = 0;
+        if (call(nCameraAt, nullptr, 0, r)) {
+            const uint64_t from[4] = {vehicle.a, vehicle.b, r[0], r[1]};
+            float v[3];
+            if (call(nFrom, from, 4, r)) { memcpy(v, r, sizeof(v)); far_ = std::sqrt(dot3(v, v)); }
+        }
+        if (!(far_ > 1.f && far_ < 25.f)) away = 0;  // not the camera behind the vehicle
+        else away = away > 0 ? away + (far_ - away) * (1.f - std::exp(-dt / 0.15f)) : far_;
+        d.away = away;
+    }
+
+    const DWORD moved = g_lookAt;
+    const bool touched = moved && (LONG)(now - moved) < 120;
+    const float seconds = keeper.step(touched, d.busy, d.glance, d.speed, s.backAfter * 0.5f, (float)s.backPace, dt);
+    d.looking = keeper.looking();
+    if (tried && !keeper.turned && lines < 30) { lines++; logLine("behind the car: the camera is at %+.0f deg", d.glance); }
+    if (!keeper.turned) tried = false;
+    if (seconds > 0) {
+        // As high as it was before the player moved it.
+        const float to[3] = {0.f, tiltKnown ? tilt : number(nTilt), seconds};
+        uint64_t args[3] = {};
+        for (int i = 0; i < 3; i++) memcpy(&args[i], &to[i], 4);
+        const bool ok = call(nReturn, args, 3, r);
+        tried = true;
+        if (lines < 30) { lines++; logLine("behind the car: from %+.0f deg in %.1f s, at %.0f km/h%s", d.glance, seconds, d.speed, ok ? "" : ", refused"); }
+    } else if (s.backAfter && !keeper.turned && !d.busy && std::fabs(d.glance) < 10 && d.speed > 20 && now - tiltAt >= 100) {
+        tiltAt = now;
+        const float t = clampf(number(nTilt), -0.6f, 0.6f);
+        tilt = tiltKnown ? tilt + (t - tilt) * 0.1f : t;
+        tiltKnown = true;
+    }
+}
+
 // ---------------------------------------------------------------- every frame
 
 static Drive look(DWORD now) {
@@ -211,7 +270,7 @@ static Drive look(DWORD now) {
 
     if (!vehicle.any()) { lastVehicle = {}; return d; }
     const uint64_t self[2] = {vehicle.a, vehicle.b};
-    if (call(nClass, self, 2, r)) { const int c = (int)r[0]; d.bike = c == kMotorcycle || c == kBicycle; }
+    if (call(nClass, self, 2, r)) { const int c = (int)r[0]; d.bike = c == kMotorcycle || c == kBicycle; d.flying = c == kHelicopter || c == kPlane; }
 
     float f[3], v[3];
     if (!vec(nForward, vehicle, 0, f) || !vec(nVelocity, vehicle, 1, v)) return d;
@@ -249,6 +308,7 @@ static Drive look(DWORD now) {
         if (std::isfinite(g)) d.glance = g * kDeg;  // the game answers in radians, -pi .. pi
     }
     if (d.first && d.atWheel && g_settings.enabled && g_settings.wheelCentre) d.wheel = wheelAside(vehicle, d, now);
+    fromOutside(vehicle, d, now, dt);
     return d;
 }
 

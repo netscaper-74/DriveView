@@ -59,12 +59,14 @@ if ($Test) {
     Invoke-Tool "$out\test_menu.exe" @($d)
     Invoke-Tool $cxx ($flags + @("$root\tests\test_loaders.cpp", '-municode', '-static', '-o', "$out\test_loaders.exe", '-luser32'))
     Invoke-Tool $cxx ($flags + @('-shared', "$root\tests\fake_vicehook.cpp", '-static', '-o', "$out\ViceHook.dll"))
+    Invoke-Tool $cxx ($flags + @('-shared', "$root\tests\fake_sdl3.cpp", '-static', '-o', "$out\SDL3.dll"))
     if (-not $Game) { Write-Host 'the pretend game was not run: -Game says where your copy of the game file is' }
     else { foreach ($mode in 'vise', 'vicehook', 'off') {
         $d = Join-Path $out "run-$mode"
         if (Test-Path $d) { Remove-Item $d -Recurse -Force }
         New-Item -ItemType Directory -Force $d | Out-Null
         Copy-Item $asi $d
+        if ($mode -eq 'vise') { Copy-Item "$out\SDL3.dll" $d }
         if ($mode -eq 'vicehook') { Copy-Item "$out\ViceHook.dll" $d }
         Invoke-Tool "$out\test_loaders.exe" @($mode, $d, $Game)
     } }

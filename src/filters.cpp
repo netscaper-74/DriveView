@@ -59,7 +59,11 @@ static void blank(RAWINPUT* r) {
     memset(&r->data, 0, room < sizeof(r->data) ? room : sizeof(r->data));
     r->header.dwType = RIM_TYPEHID;
 }
+static void playerLooks() { if (!inputCut()) g_lookAt = GetTickCount() | 1; }
+
 static void filterRaw(RAWINPUT* r) {
+    if (r->header.dwType == RIM_TYPEMOUSE && !(r->data.mouse.usFlags & MOUSE_MOVE_ABSOLUTE) &&
+        abs(r->data.mouse.lLastX) + abs(r->data.mouse.lLastY) >= 3) playerLooks();
     if (r->header.dwType == RIM_TYPEKEYBOARD) {
         const int vk = r->data.keyboard.VKey;
         if (!keyIsCut(vk) || ((r->data.keyboard.Flags & RI_KEY_BREAK) && releaseGoesThrough(vk))) return;
@@ -205,6 +209,7 @@ static bool takeRead(OVERLAPPED* ov, PendingRead& out) {
 static void filterReport(PadKind kind, uint8_t* report, DWORD len) {
     if (!report || len < 10) return;
     g_padHid = readButtons(kind, report, len);
+    if (isLooking(kind, report, len)) playerLooks();
     g_padHidSeen = g_padSeen = GetTickCount();
     if (inputCut()) putAtRest(kind, report, len);
 }
@@ -257,6 +262,7 @@ struct XInputHook {
         if (user >= 4 || !s) return r;
         if (r != ERROR_SUCCESS) { g_padXInput[user] = 0; return r; }
         g_padXInput[user] = readButtons(s->Gamepad);
+        if (isLooking(s->Gamepad.sThumbRX, s->Gamepad.sThumbRY)) playerLooks();
         g_padSeen = GetTickCount();
         if (inputCut()) {
             memset(&s->Gamepad, 0, sizeof(s->Gamepad));
@@ -282,7 +288,11 @@ static SdlAxis_t oSdlGamepadAxis, oSdlJoystickAxis;
 static SdlButton_t oSdlGamepadButton, oSdlJoystickButton;
 
 static void sdlBit(uint32_t bit, bool on) { if (on) g_padSdl.fetch_or(bit); else g_padSdl.fetch_and(~bit); }
-static SHORT __cdecl hSdlGamepadAxis(void* p, int i) { const SHORT v = oSdlGamepadAxis(p, i); return inputCut() ? 0 : v; }
+static SHORT __cdecl hSdlGamepadAxis(void* p, int i) {
+    const SHORT v = oSdlGamepadAxis(p, i);
+    if ((i == 2 || i == 3) && isLooking(v, 0)) playerLooks();  // SDL_GamepadAxis: the right stick
+    return inputCut() ? 0 : v;
+}
 static bool __cdecl hSdlGamepadButton(void* p, int i) {
     const bool v = oSdlGamepadButton(p, i);
     if (!p) return v;

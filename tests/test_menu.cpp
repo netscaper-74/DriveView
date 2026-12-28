@@ -75,6 +75,17 @@ int wmain(int argc, wchar_t** argv) {
     loadSettings();
     CHECK(g_settings.viewCar == VIEW_FIRST);  // it was saved at once
 
+    // third person: the game's own until somebody asks, and "Off" means off there too
+    CHECK(g_settings.lookThird == 0 && g_settings.backAfter == 0 && g_settings.backPace == 5);
+    for (int i = 0; i < 40; i++) previewAct(P_THIRD, 0, A_RIGHT);
+    CHECK(g_settings.lookThird == 25);
+    previewAct(P_THIRD, 1, A_RIGHT); previewAct(P_THIRD, 1, A_RIGHT); previewAct(P_THIRD, 2, A_RIGHT);
+    g_settings.backAfter = g_settings.backPace = 0;
+    loadSettings();
+    CHECK(g_settings.lookThird == 25 && g_settings.backAfter == 2 && g_settings.backPace == 6);
+    for (int i = 0; i < 4; i++) previewAct(P_MAIN, 1, A_LEFT);
+    CHECK(g_settings.lookThird == 0 && g_settings.lookCar == 0);
+
     // the camera's place: the game's until somebody asks, 15 cm at most, and kept
     CHECK(g_settings.side == 0 && g_settings.wheelCentre == 0);
     for (int i = 0; i < 40; i++) previewAct(P_CENTRE, 0, A_RIGHT);
@@ -95,6 +106,7 @@ int wmain(int argc, wchar_t** argv) {
     g_cameraHooked = true;
     for (const wchar_t* m : {L"AutoIndicators", L"ImmersiveLights", L"RadioVolume"}) put(dir + m + L".asi", "\r\nEnabled=1\r\n");
     switchMod(g_plugins, L"ImmersiveLights", false);
+    g_settings.lookThird = 10; g_settings.backAfter = 2;  // so that the pictures show what they do
     for (int lang = 1; lang <= kLanguageCount; lang++) {
         g_settings.language = lang;
         g_settings.enabled = 0;  // the first thing a new player sees
@@ -116,8 +128,8 @@ int wmain(int argc, wchar_t** argv) {
                 DeleteObject(b);
             }
             SIZE s;
-            HBITMAP b = previewPage(page, min(page == P_MAIN || page == P_CENTRE ? 0 : 1, rows - 1), 1.5f, s);
-            static const wchar_t* const names[P_COUNT] = {L"main", L"corners", L"fov", L"view", L"centre", L"car", L"options"};
+            HBITMAP b = previewPage(page, min(page == P_MAIN || page == P_THIRD || page == P_CENTRE ? 0 : 1, rows - 1), 1.5f, s);
+            static const wchar_t* const names[P_COUNT] = {L"main", L"corners", L"fov", L"view", L"third", L"centre", L"car", L"options"};
             save(b, dir + names[page] + (lang == 1 ? L"-en.png" : L"-fr.png"));
             DeleteObject(b);
         }

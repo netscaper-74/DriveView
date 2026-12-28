@@ -29,6 +29,7 @@ static Tuning tuningFor(const Drive& d) {
     const Settings& s = g_settings;
     Tuning t;
     t.look = (float)(d.bike ? s.lookBike : s.lookCar);
+    t.lookThird = (float)s.lookThird;
     t.lookFast = (float)s.lookFast;
     t.lookBack = (float)s.lookBack;
     t.lookFrom = (float)s.lookFrom;
@@ -77,6 +78,7 @@ static uint64_t makeViewport(void* viewport, uint8_t* frame, uint64_t c, uint64_
     float moved[3];
     memcpy(moved, place, sizeof(moved));
     slide(moved, ahead, basis, shift.side);
+    orbit(moved, basis, turned, shift.reach);
     const float wider = widerBy(fov, shift.fov);
     g_live.shownYaw = shift.yaw;
     g_live.shownSide = shift.side;

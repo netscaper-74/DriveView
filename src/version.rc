@@ -1,7 +1,7 @@
 #include <winver.h>
 1 VERSIONINFO
-FILEVERSION 0,1,2,0
-PRODUCTVERSION 0,1,2,0
+FILEVERSION 0,1,3,0
+PRODUCTVERSION 0,1,3,0
 FILEOS VOS_NT_WINDOWS32
 FILETYPE VFT_DLL
 BEGIN
@@ -10,12 +10,12 @@ BEGIN
     BLOCK "040904B0"
     BEGIN
       VALUE "FileDescription", "DriveView - driving camera, field of view and view for GTA VI"
-      VALUE "FileVersion", "0.1.2"
+      VALUE "FileVersion", "0.1.3"
       VALUE "InternalName", "DriveView"
       VALUE "LegalCopyright", "MIT License"
       VALUE "OriginalFilename", "DriveView.asi"
       VALUE "ProductName", "DriveView"
-      VALUE "ProductVersion", "0.1.2"
+      VALUE "ProductVersion", "0.1.3"
     END
   END
   BLOCK "VarFileInfo"

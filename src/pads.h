@@ -79,6 +79,15 @@ inline uint32_t readButtons(PadKind kind, const uint8_t* r, size_t len) {
     return out;
 }
 
+// The right stick is held to a side: the player turns the camera. A worn stick at rest does not count.
+inline bool isLooking(PadKind kind, const uint8_t* r, size_t len) {
+    const ReportLayout l = layoutOf(kind, r, len);
+    if (l.base < 0) return false;
+    const int x = r[l.base + 2] - 128, y = r[l.base + 3] - 128;
+    return x * x + y * y > 32 * 32;
+}
+inline bool isLooking(int x, int y) { return (int64_t)x * x + (int64_t)y * y > 8200ll * 8200; }  // -32768 .. 32767
+
 // Sticks centred, triggers and buttons released, no finger on the touchpad. The rest (battery,
 // motion, counters) stays, so the host still sees a healthy, connected controller.
 inline bool putAtRest(PadKind kind, uint8_t* r, size_t len) {
