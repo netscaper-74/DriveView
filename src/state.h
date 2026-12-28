@@ -10,7 +10,7 @@
 #include <atomic>
 #include <cstdint>
 
-#define DV_VERSION "0.1.4"
+#define DV_VERSION "3.0.0"
 
 namespace dv {
 

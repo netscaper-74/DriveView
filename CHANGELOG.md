@@ -1,5 +1,17 @@
 # Changelog
 
+## 3.0.0
+
+A new number for the third big step of DriveView: first the driving camera, then the camera centring, now the third person camera. The mod itself is the same as 0.1.4, so there is no need to update if you already have that one.
+
+What came with this step, thanks to **Benbass** and their feedback:
+
+- Looking into corners from outside: the camera swings around the car, up to 25 degrees
+- Back behind the car: the camera comes back by itself once you let go of the right stick or the mouse
+- Braking from outside: the narrower view has its own switch, and the view can dip a little
+
+Still tested outside the game only for these. I take all feedback, so keep it coming.
+
 ## 0.1.4
 
 - Braking in third person has its own two lines on the **Third person camera** page: the narrower view, on or off apart from the one with speed, and the small dip of the view, until now for first person only

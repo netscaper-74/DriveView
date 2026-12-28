@@ -8,7 +8,7 @@ A small plugin for GTA VI on PC. In first person, the view turns a little to the
 
 **[Download](https://github.com/netscaper-74/DriveView/releases/latest)** · [Français](README.fr.md)
 
-> Early version (0.1.4). See [what has been tested](#what-has-been-tested) before you install it.
+> Version 3.0.0. See [what has been tested](#what-has-been-tested) before you install it.
 
 > **It is off when you install it**, and the game stays as it is. Press **F6** in the game and set **DriveView** to **On**.
 

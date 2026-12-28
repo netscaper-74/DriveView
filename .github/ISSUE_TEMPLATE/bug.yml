@@ -33,6 +33,6 @@ body:
     id: version
     attributes:
       label: DriveView version
-      placeholder: 0.1.4
+      placeholder: 3.0.0
     validations:
       required: true
