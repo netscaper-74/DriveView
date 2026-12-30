@@ -245,6 +245,7 @@ int wmain(int argc, wchar_t** argv) {
 
     WritePrivateProfileStringW(L"DriveView", L"CentreOnWheel", vise ? L"1" : L"0", ini.c_str());
     WritePrivateProfileStringW(L"DriveView", L"CameraSideCm", vise ? L"0" : L"-4", ini.c_str());
+    WritePrivateProfileStringW(L"DriveView", L"FixedToCar", vise ? L"0" : L"1", ini.c_str());
     void (*stick)(SHORT) = nullptr;
     if (vise && !off) {
         WritePrivateProfileStringW(L"DriveView", L"LookThird", L"10", ini.c_str());
@@ -368,6 +369,13 @@ int wmain(int argc, wchar_t** argv) {
     printf("  right bend: view %+.1f degrees\n", g_turnedLeft);
     CHECK(g_turnedLeft < -5 && g_turnedLeft > -12.1f);
 
+    // The game's head is late, still to the left by 5.7 degrees: made up for if asked, and otherwise left as it is.
+    drive(1.5f);  // until it has settled
+    const float bend = g_turnedLeft;
+    w.glance = 0.1f; drive(1.f);
+    printf("  head late:  view %+.1f degrees\n", g_turnedLeft);
+    CHECK(std::fabs(g_turnedLeft - bend + (vise ? 0.f : 5.73f)) < 0.4f);
+    w.glance = 0; drive(1.f);
     // The right stick has priority, and so does looking behind.
     w.glance = 1.2f; drive(1.2f); CHECK(std::fabs(g_turnedLeft) < 0.3f); w.glance = 0;
     drive(1.f); CHECK(g_turnedLeft < -5);
@@ -383,11 +391,11 @@ int wmain(int argc, wchar_t** argv) {
         // The player turns the camera, then lets go.
         w.turning = 0; w.steer = 0; drive(1.5f); CHECK(std::fabs(g_turnedLeft) < 0.1f && !w.returned);
         stick(20000); w.glance = 1.5f; w.turning = 25; w.steer = -0.6f; drive(1.5f); CHECK(std::fabs(g_turnedLeft) < 0.1f && !w.returned);
-        stick(0); drive(0.8f); CHECK(!w.returned);
-        drive(0.8f);
+        stick(0); drive(2.f); CHECK(!w.returned);  // not in the middle of the bend
+        w.turning = 0; w.steer = 0; drive(0.8f);
         printf("  let go:     asked %d time(s), back in %.1f s, tilt %.2f\n", (int)w.returned, (float)w.returnIn, (float)w.returnTilt);
         CHECK(w.returned == 1 && w.returnIn > 0.3f && w.returnIn < 1.f && std::fabs(w.returnTilt + 0.1f) < 0.01f);
-        drive(1.5f); CHECK(w.returned == 1 && g_turnedLeft > 4);  // and the corner is shown again
+        w.turning = 25; w.steer = -0.6f; drive(1.5f); CHECK(w.returned == 1 && g_turnedLeft > 4);  // and the corner is shown again
         // Braking from outside: the view dips around the car and closes in.
         w.turning = 0; w.steer = 0; drive(1.5f);
         const float fov = g_fov, level = g_seen.basis[6];
@@ -399,7 +407,7 @@ int wmain(int argc, wchar_t** argv) {
     } else CHECK(g_turnedLeft == 0 && !memcmp(g_seen.place, kPlace, 16) && !w.returned);
     now = 2; w.first = true; w.glance = 0; w.turning = -25; w.steer = 0.6f;
     // Paused: back to the game's own view.
-    drive(1.f); w.paused = true; drive(1.8f);
+    drive(1.f); w.paused = true; drive(1.8f + 0.15f);  // it holds on for a moment first, in case it is only a picture without an answer
     CHECK(std::fabs(g_turnedLeft) < 0.2f && std::fabs(g_fov - 43 - extra) < 0.1f);
     w.paused = false;
 

@@ -206,6 +206,64 @@ int main() {
         d.busy = false; d.first = true; z.fovBrakeThird = z.nodThird = false; Camera h; s = run(h, d, z, 2);
         CHECK(std::fabs(s.fov + 5) < 0.1f && std::fabs(s.pitch + 2) < 0.05f && s.reach == 0);             // first person does not care
     }
+    {   // in and out of corners, both views: no jolt, with pictures that come unevenly and a game that skips an answer
+        for (const bool first : {false, true}) for (const float smooth : {0.f, 5.f, 10.f}) for (int k = 0; k < (first ? 3 : 4); k++) {
+            Tuning z = t; z.look = z.lookThird = 20; z.still = 0.15f; z.smooth = smooth; z.fixed = first;
+            Camera c; Clock clock; Drive d = car; d.first = first; d.away = first ? 0.f : 6.f; d.speed = 90;
+            float last = 0, before = 0, most = 0, widest = 0;
+            for (int i = 0; i < 720; i++) {
+                const float s = i / 60.f, wanted = s < 1 ? 0.f : -0.8f * std::sin((s - 1) * 1.6f);
+                d.steer += clampf(wanted - d.steer, -4 / 60.f, 4 / 60.f);
+                d.turning += (-d.steer * 38 - d.turning) * 0.08f;
+                d.glance = (first ? -0.1f : -0.6f) * d.turning;
+                Drive now = d;
+                if (k == 2 && i % 50 == 30) now.live = false;
+                if (k == 3 && i % 50 == 30) now.away = 0;
+                const float seen = k == 1 ? (1 + 0.35f * std::sin(i * 2.4f)) / 60.f : 1 / 60.f;
+                const float yaw = c.step(now, z, clock.step(seen)).yaw, speed = (yaw - last) * 60;
+                if (i > 60) most = std::fmax(most, std::fabs(speed - before));  // from one picture to the next
+                widest = std::fmax(widest, std::fabs(yaw));
+                last = yaw; before = speed;
+            }
+            CHECK(widest > 9 && most < 4);
+        }
+        Clock c; CHECK(c.step(0) == 0 && c.step(1 / 60.f) == 1 / 60.f && c.step(3) < 0.02f);  // a stop is not a picture
+        for (int i = 0; i < 90; i++) c.step(1 / 30.f);
+        CHECK(std::fabs(c.even - 1 / 30.f) < 0.0005f);
+        Tuning z = t; z.lookThird = 20; Camera p; Drive d = car; d.first = false; d.away = 6; d.speed = 80; d.steer = -1; d.turning = 30;
+        run(p, d, z, 2); d.live = false; CHECK(std::fabs(run(p, d, z, 1.5f).yaw) < 0.1f);  // a real pause still lets go
+    }
+    {   // fixed to the car: what the game's head is late by is taken away, not where the player looks
+        Tuning z = t; z.look = 0; z.fixed = true;
+        Drive d = car; d.speed = 60; d.turning = 45; d.glance = -6;  // the car turns left, the view is still to the right
+        Camera a; CHECK(std::fabs(run(a, d, z, 2).yaw - 6) < 0.05f);
+        float last = 6, most = 0;
+        d.looking = true; d.glance = -20;
+        for (int i = 0; i < 60; i++) { const float y = a.step(d, z, 1 / 60.f).yaw; most = std::fmax(most, y); last = y; }
+        CHECK(std::fabs(last) < 0.2f && most < 20);
+        for (int k = 0; k < 6; k++) {
+            Camera c; Drive o = d; Tuning y = z; o.looking = false; o.glance = -6;
+            if (k == 0) y.fixed = false;
+            if (k == 1) o.first = false;
+            if (k == 2) o.bike = true;
+            if (k == 3) o.busy = true;
+            if (k == 4) o.vehicle = false;
+            if (k == 5) o.glance = 70;  // looking to the side
+            CHECK(run(c, o, y, 2).yaw == 0);
+        }
+    }
+    {   // how fast it turns: the same whether the pictures come evenly or not, and when the script runs twice for one
+        Rate even, uneven, twice; float worst = 0;
+        for (int i = 0; i < 240; i++) {
+            const float dt = (1 + 0.5f * std::sin(i * 2.4f)) / 60.f;
+            even.step(0.5f, 1 / 60.f, 200); const float a = uneven.step(30 * dt, dt, 200);
+            twice.step(0.5f, 1 / 120.f, 200); const float b = twice.step(0, 1 / 120.f, 200);
+            if (i > 60) worst = std::fmax(worst, std::fmax(std::fabs(a - 30), std::fabs(b - 30)));
+        }
+        CHECK(std::fabs(even.step(0.5f, 1 / 60.f, 200) - 30) < 0.1f && worst < 2);
+        Rate crash; CHECK(crash.step(170, 1 / 60.f, 200) < 40); crash.forget(); CHECK(crash.step(0, 1 / 60.f, 200) == 0);
+        CHECK(std::isfinite(crash.step(NAN, 1 / 60.f, 200)) && std::isfinite(crash.step(1, 0, 200)));
+    }
     {   // what it swings around stays where it was in the picture, at the same distance
         float m[12] = {1, 0, 0, 7, 0, 1, 0, 8, 0, 0, 1, 9}, before[12], p[4] = {10, 20, 5, 1234};
         spin(m + 4, m + 8, -12);  // looking down a little
@@ -220,7 +278,7 @@ int main() {
         ReturnKeeper k; int asked = 0; float in = 0;
         const auto go = [&](float seconds, bool touched, bool busy, float glance, float speed, float after) {
             asked = 0;
-            for (int i = 0; i < seconds * 60; i++) if (const float r = k.step(touched, busy, glance, speed, after, 5, dt)) { asked++; in = r; }
+            for (int i = 0; i < seconds * 60; i++) if (const float r = k.step(touched, busy, glance, 0, speed, after, 5, dt)) { asked++; in = r; }
         };
         go(5, false, false, 60, 80, 1); CHECK(!asked);             // never touched: the game's own business
         go(1, true, false, 90, 80, 1); CHECK(!asked && k.looking());
@@ -234,9 +292,31 @@ int main() {
         go(0.3f, true, false, 90, 30, 1); go(3, false, true, 90, 30, 1); CHECK(!asked);                   // aiming
         go(0.9f, false, false, 90, 30, 1); CHECK(!asked); go(0.2f, false, false, 90, 30, 1); CHECK(asked == 1);
         ReturnKeeper slow, fast; float a = 0, b = 0;
-        slow.step(true, false, 90, 80, 0.5f, 1, dt); fast.step(true, false, 90, 80, 0.5f, 10, dt);
-        for (int i = 0; i < 40; i++) { a = std::fmax(a, slow.step(false, false, 90, 80, 0.5f, 1, dt)); b = std::fmax(b, fast.step(false, false, 90, 80, 0.5f, 10, dt)); }
+        slow.step(true, false, 90, 0, 80, 0.5f, 1, dt); fast.step(true, false, 90, 0, 80, 0.5f, 10, dt);
+        for (int i = 0; i < 40; i++) { a = std::fmax(a, slow.step(false, false, 90, 0, 80, 0.5f, 1, dt)); b = std::fmax(b, fast.step(false, false, 90, 0, 80, 0.5f, 10, dt)); }
         CHECK(a > 1.2f && a <= 2.5f && b >= 0.25f && b < 0.5f);
+    }
+    {   // ... and never over to the other side. As the game does it: its camera trails in a bend by itself, comes back after
+        // it, and adds the return it is asked for to that. From the stick barely touched to turned right round.
+        for (const float moved : {5.f, -20.f, 60.f, 170.f}) for (int pace = 1; pace <= 10; pace += 3) for (const float bendFor : {0.f, 0.8f, 2.5f, 7.f}) {
+            const float dt = 1 / 60.f;
+            ReturnKeeper k;
+            float trail = bendFor > 0 ? 24.f : 0.f, from = 0, over = 1, took = 1, player = moved, other = 0;
+            int asked = 0;
+            for (int i = 0; i < 1200; i++) {
+                const float s = i * dt, turning = s < bendFor ? -26.f : 0.f;
+                trail += ((s < bendFor ? 24.f : 0.f) - trail) * (1 - std::exp(-dt / 0.4f));
+                over = std::fmin(1.f, over + dt / took);
+                const float glance = trail + player + from * smoothstep(0, 1, over);
+                if (const float r = k.step(i < 6, false, glance, turning, 70, 0.5f, (float)pace, dt)) {
+                    asked++; took = r; player += from * smoothstep(0, 1, over); from = -glance; over = 0;
+                }
+                if (s > 0.2f) other = std::fmax(other, moved > 0 ? -glance : glance - 24);
+            }
+            CHECK(!k.turned && std::fabs(k.glance) < 10);                      // it does end up behind the car
+            if (bendFor < 3) CHECK(other < 9 && asked <= 1);
+            else CHECK(other < 25 && asked <= 2);                              // brought back in the bend, then once more after it
+        }
     }
     {   // the right stick, not the left one, not a worn one
         uint8_t ds5[64] = {1, 128, 128, 128, 128}, bt[78] = {0x31, 0, 128, 128, 128, 128};

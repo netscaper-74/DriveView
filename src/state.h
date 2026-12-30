@@ -10,7 +10,7 @@
 #include <atomic>
 #include <cstdint>
 
-#define DV_VERSION "3.0.1"
+#define DV_VERSION "3.1.0"
 
 namespace dv {
 
@@ -35,7 +35,7 @@ struct Settings {
     std::atomic<int> fovSpeed, fovSpeedAt, fovBrake, fovSpeedThird;                 // ... more with speed, less when braking
     std::atomic<int> nod, horizon;                                                  // braking, motorcycles
     std::atomic<int> viewFoot, viewCar, viewBike;                                   // View
-    std::atomic<int> wheelCentre, side;                                             // in front of the steering wheel, centimetres
+    std::atomic<int> wheelCentre, side, carFixed;                                   // in front of the steering wheel, centimetres; turns with the car
     std::atomic<int> sunGlass;                                                      // sun in reflections, percent of the game's
     std::atomic<int> padShortcut, menuKey, menuSize, language;                      // the menu itself
 };

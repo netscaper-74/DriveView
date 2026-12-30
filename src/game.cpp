@@ -217,7 +217,7 @@ static void fromOutside(const Entity& vehicle, Drive& d, DWORD now, float dt) {
 
     const DWORD moved = g_lookAt;
     const bool touched = moved && (LONG)(now - moved) < 120;
-    const float seconds = keeper.step(touched, d.busy, d.glance, d.speed, s.backAfter * 0.5f, (float)s.backPace, dt);
+    const float seconds = keeper.step(touched, d.busy, d.glance, d.turning, d.speed, s.backAfter * 0.5f, (float)s.backPace, dt);
     d.looking = keeper.looking();
     if (tried && !keeper.turned && lines < 30) { lines++; logLine("behind the car: the camera is at %+.0f deg", d.glance); }
     if (!keeper.turned) tried = false;
@@ -241,7 +241,8 @@ static void fromOutside(const Entity& vehicle, Drive& d, DWORD now, float dt) {
 
 static Drive look(DWORD now) {
     static Entity lastVehicle;
-    static float lastHeading, lastSpeed, turning, pushing, lastSign = 1;
+    static float lastHeading, lastSpeed, lastSign = 1;
+    static Rate turning, pushing;
     static SteeringSign sign;
     static LARGE_INTEGER rate, last;
 
@@ -278,16 +279,12 @@ static Drive look(DWORD now) {
     memcpy(d.ahead, f, sizeof(d.ahead));
     d.speed = dot3(f, v) * 3.6f;
     const float heading = std::atan2(f[1], f[0]) * kDeg;  // grows to the left
-    if (!(vehicle == lastVehicle) || dt <= 0.0005f) { lastVehicle = vehicle; turning = pushing = 0; }
-    else {
-        const float turned = std::remainder(heading - lastHeading, 360.f) / dt, pushed = (d.speed - lastSpeed) / 3.6f / dt;
-        const float keep = std::exp(-dt / 0.09f);
-        // A crash or a respawn is not a corner.
-        turning = keep * turning + (1 - keep) * clampf(turned, -200.f, 200.f);
-        pushing = keep * pushing + (1 - keep) * clampf(pushed, -14.f, 14.f);
+    if (!(vehicle == lastVehicle)) { lastVehicle = vehicle; turning.forget(); pushing.forget(); }
+    else {  // a crash or a respawn is not a corner: more than that is not believed
+        d.turning = turning.step(std::remainder(heading - lastHeading, 360.f), dt, 200.f);
+        d.pushing = pushing.step((d.speed - lastSpeed) / 3.6f, dt, 14.f);
     }
     lastHeading = heading; lastSpeed = d.speed;
-    d.turning = turning; d.pushing = pushing;
 
     // The player's own steering, never a taxi driver's.
     const uint64_t driverSeat[3] = {vehicle.a, vehicle.b, ~0ull};
@@ -307,6 +304,8 @@ static Drive look(DWORD now) {
         float g;
         memcpy(&g, r, 4);
         if (std::isfinite(g)) d.glance = g * kDeg;  // the game answers in radians, -pi .. pi
+        const DWORD moved = g_lookAt;
+        d.looking = moved && (LONG)(now - moved) < 400;
     }
     if (d.first && d.atWheel && g_settings.enabled && g_settings.wheelCentre) d.wheel = wheelAside(vehicle, d, now);
     fromOutside(vehicle, d, now, dt);

@@ -42,6 +42,7 @@ const Field kFields[] = {
     {L"ViewBike", &Settings::viewBike, 0, 1, VIEW_GAME},
     {L"CentreOnWheel", &Settings::wheelCentre, 0, 1, 0},
     {L"CameraSideCm", &Settings::side, -15, 15, 0},
+    {L"FixedToCar", &Settings::carFixed, 0, 1, 0},
     {L"SunReflections", &Settings::sunGlass, 0, 100, 100},
     {L"PadShortcut", &Settings::padShortcut, 0, 1, 1},
     {L"MenuKey", &Settings::menuKey, 8, 254, VK_F6},

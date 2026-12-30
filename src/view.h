@@ -67,27 +67,54 @@ struct WheelGauge {
     }
 };
 
+// How fast something changes, per second, over the last tenth of a second. What changed is added up, and so is the time it
+// took: pictures that come unevenly, or a script that runs twice for one of them, do not show.
+struct Rate {
+    float sum = 0, time = 0.09f;
+    void forget() { sum = 0; time = 0.09f; }
+    float step(float change, float dt, float most) {  // most: per second, more than that is not believed
+        if (!(dt > 0.f) || !std::isfinite(change)) return sum / time;
+        const float keep = std::exp(-dt / 0.09f);
+        sum = sum * keep + clampf(change, -most * dt, most * dt);
+        time = time * keep + dt;
+        return sum / time;
+    }
+};
+
 // Third person: the player has moved the camera with the stick or the mouse. Some time after they let go, the game is
 // asked to bring it back behind the vehicle, by its own means.
+//
+// The game adds that movement to what its camera does by itself: in a bend it trails to one side, and comes back after it.
+// Asked for at that moment, the two add up, and the camera swings over to the other side. So the end of the bend is waited for.
 struct ReturnKeeper {
     bool turned = false;
+    bool theirs = false;  // the same, until the view has been ahead again, be it for a moment
     float quiet = 0;  // seconds since the last touch, or less while a return is under way
     int asked = 0;
     float glance = 0;
+    float straight = 0, closing = 0;  // seconds without a bend; how fast it comes back by itself, degrees per second
 
-    bool looking() const { return turned && (quiet < 0.6f || std::fabs(glance) > 25.f) && !asked; }
+    bool looking() const { return theirs && (quiet < 0.6f || std::fabs(glance) > 25.f) && !asked; }
     // after: seconds, 0 leaves it to the game. pace: 1 .. 10. The answer: 0, or in how many seconds it has to be back.
-    float step(bool touched, bool busy, float aside, float speed, float after, float pace, float dt) {
+    float step(bool touched, bool busy, float aside, float turning, float speed, float after, float pace, float dt) {
+        if (dt > 0) closing += (clampf((std::fabs(glance) - std::fabs(aside)) / dt, -200.f, 200.f) - closing) * (1.f - std::exp(-dt / 0.1f));
+        straight = std::fabs(turning) < 8.f ? straight + dt : 0.f;
         glance = aside;
-        if (touched) { turned = true; quiet = 0; asked = 0; return 0; }
+        if (touched) { turned = theirs = true; quiet = 0; asked = 0; return 0; }
         if (busy) { quiet = 0; return 0; }
         quiet += dt;
         if (!turned || quiet < 0.25f) return 0;
-        if (std::fabs(glance) < 8.f) { turned = false; return 0; }
-        if (after <= 0 || speed < 10.f || quiet < after) return 0;  // standing still, they may look at their car
-        if (asked == 3) { turned = false; return 0; }               // this game does not do it: leave it alone
+        const float far_ = std::fabs(glance);
+        if (far_ < 8.f) theirs = false;
+        const bool still = straight >= 0.3f && std::fabs(closing) < 12.f;  // no bend, and it does not move by itself any more
+        if (far_ < (asked ? 15.f : 8.f) && still) { turned = theirs = false; return 0; }  // near enough
+        if (after <= 0 || speed < 10.f || quiet < after || far_ < 8.f) return 0;  // standing still, they may look at their car
+        // Otherwise wait. Not for ever if it is far to the side, a roundabout can be long.
+        if (!still && (far_ < 40.f || quiet < after + 3.f)) return 0;
+        if (asked == 3) { turned = theirs = false; return 0; }      // this game does not do it: leave it alone
         asked++;
-        const float seconds = clampf(std::fabs(glance) / (40.f + 20.f * clampf(pace, 1.f, 10.f)), 0.25f, 2.5f);
+        pace = clampf(pace, 1.f, 10.f);
+        const float seconds = clampf(far_ / (40.f + 20.f * pace), 0.9f - 0.06f * pace, 2.5f);
         quiet = after - seconds - 0.3f;
         return seconds;
     }

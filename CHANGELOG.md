@@ -1,5 +1,16 @@
 # Changelog
 
+## 3.1.0
+
+Two pieces of feedback made this version. I take all of it, so keep it coming.
+
+- Fixed: in third person, **Back behind the car** could swing over to the other side and come back, once or twice in a row. The game adds that movement to what its own camera is already doing after a bend. DriveView now waits until the bend is over and the camera has settled, and a short way back takes a little longer instead of snapping
+- Fixed: small jolts of the view in **Looking into corners**, in first and third person: when pictures come unevenly, when the game skips an answer for a picture, and when the view changes sides. **Smoothness** hardly helped against those
+- New, on the **Camera centring** page: **View fixed to the car**. In a car, in first person, the game turns your head a moment after the car. With this on, the view turns with it. Look around and it is yours, as before. Off by default
+- Tested outside the game only: tell me how it goes
+
+Thanks to **skully172**, who felt the jolt and described it exactly, and to **Kainey**, who asked for the fixed view.
+
 ## 3.0.1
 
 - Fixed: in third person, with **Looking into corners** on, hair and beards came loose from the head in a corner and floated beside the car, yours and everybody else's. The game places hair from its own camera, which DriveView does not move; hair now follows the picture

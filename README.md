@@ -8,7 +8,7 @@ A small plugin for GTA VI on PC. In first person, the view turns a little to the
 
 **[Download](https://github.com/netscaper-74/DriveView/releases/latest)** · [Français](README.fr.md)
 
-> Version 3.0.1. See [what has been tested](#what-has-been-tested) before you install it.
+> Version 3.1.0. See [what has been tested](#what-has-been-tested) before you install it.
 
 > **It is off when you install it**, and the game stays as it is. Press **F6** in the game and set **DriveView** to **On**.
 
@@ -21,7 +21,7 @@ A small plugin for GTA VI on PC. In first person, the view turns a little to the
 - **First or third person.** Chosen in the menu, on foot, in a car and on a motorcycle. Third person everywhere to begin with, and the launcher's **F7** keeps working. Nothing changes the view by itself.
 - **Braking and motorcycles.** Under hard braking the view closes in and dips a little, as if you were thrown forward. On a motorcycle the horizon can stay level. All of it can be switched off.
 - **Third person camera.** The camera can swing around the car to show you the corner from outside too, and come back behind the car by itself once you let go of the right stick or the mouse. After how long, and how fast, is up to you. Both are off by default. Under hard braking the view closes in there too, and it can dip as in first person.
-- **Camera centring.** In some cars the game sits you a little to the side of the steering wheel. Move the first-person view left or right by hand, or let the mod measure it in each car. Off by default.
+- **Camera centring.** In some cars the game sits you a little to the side of the steering wheel. Move the first-person view left or right by hand, or let the mod measure it in each car. The view can also turn with the car, instead of a moment after it. Off by default.
 - **Sun reflections (experimental).** Lower them in first person at the wheel to see the road better against the sun. It acts on every reflection, not only the windscreen. Off by default, and needs VISE.
 - **Car.** Automatic indicators, brake lights when stopped and radio volume, on or off without leaving the game. These are [LoronsoDev's mods](#car).
 - **One switch for everything.** Off gives you the game's own view, field of view and reflections at once, and keeps your settings. The three mods of the Car page have their own.
@@ -79,7 +79,7 @@ If the view moves too much for you, raise **Smoothness** first, then lower **In 
 
 ![Third person camera](docs/third-en.png)
 
-**Looking into corners** is how far the camera swings around the car, which stays where it is on the screen. Quickness, smoothness and dead zone are those of the Corners page. **Back behind the car** acts after you have moved the camera yourself: once you let go and drive, the game brings its own camera back, at the speed you choose. Touch the stick again and it is yours. Standing still, aiming or flying, nothing moves.
+**Looking into corners** is how far the camera swings around the car, which stays where it is on the screen. Quickness, smoothness and dead zone are those of the Corners page. **Back behind the car** acts after you have moved the camera yourself: once you let go and drive, the game brings its own camera back, at the speed you choose. In a bend it waits for the end of it. Touch the stick again and it is yours. Standing still, aiming or flying, nothing moves.
 
 **Narrower when braking** and **View dips when braking** are the same two effects as in first person, each on or off here. How strong they are is set on the Field of view and Corners pages.
 
@@ -88,6 +88,8 @@ If the view moves too much for you, raise **Smoothness** first, then lower **In 
 ![Camera centring](docs/centre-en.png)
 
 In first person at the wheel, if a car does not sit you right in front of it. **Move left or right** acts at once: keep the menu open and look at the wheel. It then stays the same in every car. **Automatic** measures each car instead, while you drive straight for a second or two; the two add up.
+
+**View fixed to the car** is for those who find the view late: the game turns your head a few degrees behind the car in a corner, and this takes it away. It lets go while you look around, and does nothing on a motorcycle. It goes with **Looking into corners**, or without it: set **In a car** to 0 on that page for a view that only follows the car.
 
 ### Car
 
@@ -115,8 +117,8 @@ Delete `DriveView.asi` and the `DriveView` folder beside it.
 | Victory Bogdy | Started the way ViceHook does it, outside the game. **Not yet in the game** |
 | VODKA RDNA | **Not tried** |
 | Narrower view when braking, sun reflections | Added last: tested outside the game only, **not yet in the game** |
-| Third person camera | In the game, by a player, who found hair coming loose in corners. The fix in 3.0.1 is tested outside the game only |
-| Camera centring | Tested outside the game only, **not yet in the game** |
+| Third person camera | In the game, by a player, who found hair coming loose in corners, then a jolt when the camera comes back. The fixes in 3.0.1 and 3.1.0 are tested outside the game only |
+| Camera centring, view fixed to the car | Tested outside the game only, **not yet in the game** |
 | Outside the game | The camera's arithmetic, every page of the menu, and the finished plugin in a pretend game that drives corners, brakes, pauses and gets out |
 
 ## Troubleshooting
@@ -164,7 +166,8 @@ DriveView is free and open. Use it, change it, build it into your own mod and sh
 
 - **LoronsoDev**, for Auto Indicators, Immersive Lights and Radio Volume, which the Car page switches on and off
 - **Benbass**, for the feedback that led to the third person camera
-- **skully172**, for finding the hair that came loose in corners, and exactly when
+- **skully172**, for finding the hair that came loose in corners, and exactly when, then the jolt of the camera on its way back
+- **Kainey**, for the idea of the view fixed to the car
 - The authors of larp-more-better, whose notes say which function of the game draws hair
 - **letilav0** for [VISE](https://github.com/letilav0/VISE), and **ViceHook**
 - **benzobak83** for GTA6Wheel, **ACDevkit** for Kerosene and **ChuangHoward902** for first-person-native: their open work shows how the game's vehicle functions and its view are reached

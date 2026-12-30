@@ -56,6 +56,7 @@ static Tuning tuningFor(const Drive& d) {
     t.horizon = s.horizon / 100.f;
     t.centre = s.wheelCentre;
     t.side = s.side / 100.f;
+    t.fixed = s.carFixed;
     return t;
 }
 
@@ -79,8 +80,9 @@ static float secondsSinceLast() {
 static uint64_t makeViewport(void* viewport, uint8_t* frame, uint64_t c, uint64_t d) {
     const MakeViewport next = g_next;
     static Camera camera;
+    static Clock clock;
     const Drive drive = g_live.read();
-    const Shift shift = camera.step(drive, tuningFor(drive), secondsSinceLast());
+    const Shift shift = camera.step(drive, tuningFor(drive), clock.step(secondsSinceLast()));
 
     float basis[12], place[3], fov;
     if (!frame) return next(viewport, frame, c, d);

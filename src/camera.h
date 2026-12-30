@@ -15,19 +15,31 @@ inline float smoothstep(float a, float b, float v) {
     return t * t * (3.f - 2.f * t);
 }
 
-// Moves towards a target without ever jumping nor swinging past it. A bigger pace is quicker.
+// Moves towards a target without ever jumping. A bigger pace is quicker.
 struct Follow {
-    float at = 0, speed = 0;
+    float at = 0, speed = 0, aim = 0;
     void step(float target, float pace, float dt, float most = 1e6f) {  // most: units per second
         const float x = pace * dt, e = 1.f / (1.f + x + 0.48f * x * x + 0.235f * x * x * x);
         const float off = at - target, t = (speed + pace * off) * dt;
         speed = (speed - pace * t) * e;
         const float next = clampf(target + (off + t) * e, at - most * dt, at + most * dt);
         speed = clampf(speed, -most, most);
-        if ((target - at > 0) == (next > target)) { at = target; speed = 0; }  // arrived
+        // Arrived, unless it is the target that came by: stopping dead there would be felt.
+        if ((target - at > 0) == (next > target) && std::fabs(target - aim) < 0.0001f) { at = target; speed = 0; }
         else at = next;
+        aim = target;
     }
-    void set(float v) { at = v; speed = 0; }
+    void set(float v) { at = aim = v; speed = 0; }
+};
+
+// Pictures never come quite evenly, and a movement timed by each one of them trembles. Timed by their average, it does not.
+struct Clock {
+    float even = 0;
+    float step(float measured) {
+        if (!(measured > 0.f) || measured > 0.25f) return even;  // the first one, or a stop
+        if (even <= 0) return even = clampf(measured, 0.001f, 0.1f);
+        return even += (clampf(measured, even * 0.5f, even * 2.f) - even) * (1.f - std::exp(-measured / 0.25f));
+    }
 };
 
 struct Drive {            // what the game says, once per frame
@@ -43,7 +55,7 @@ struct Drive {            // what the game says, once per frame
     float wheel = 0;      // how far the steering wheel is to the right of the camera, metres; 0 when not known
     float ahead[3] = {};  // where the vehicle points
     bool flying = false;  // a helicopter or a plane
-    bool looking = false; // third person: the player has just moved the camera, it is theirs
+    bool looking = false; // the player has just moved the camera, it is theirs
     float away = 0;       // third person: from the camera to the vehicle, metres; 0 when not known
 };
 
@@ -62,6 +74,7 @@ struct Tuning {
     float horizon = 0;           // 0 .. 1
     bool centre = false;         // in a car, in front of the steering wheel
     float side = 0;              // ... and this much further to the right, metres
+    bool fixed = false;          // in a car, first person: the view turns with the car, not after it
 };
 
 struct Shift { float yaw = 0, pitch = 0, fov = 0, horizon = 0, side = 0, reach = 0; };
@@ -85,12 +98,25 @@ inline float beyond(float corner, float still) {
 }
 
 struct Camera {
-    Follow yaw, nod, base, faster, braking, level, across;
-    float corner = 0, reach = 0;
+    Follow yaw, nod, base, faster, braking, level, across, fixed, late;
+    float corner = 0, reach = 0, silent = 0, lost = 0;
     bool wasFirst = false;
+    Drive held;
 
-    Shift step(const Drive& d, const Tuning& t, float dt) {
+    // Now and then the game does not answer for a picture or two. What it said just before still holds then: letting go
+    // of the view and taking it again would be a jolt.
+    Drive steady(const Drive& now, float dt) {
+        if (!now.live) return held.live && (silent += dt) < 0.15f ? held : now;
+        Drive d = now;
+        silent = 0;
+        if (d.away > 0) lost = 0;
+        else if (held.away > 0 && d.vehicle && !d.first && !d.flying && (lost += dt) < 0.3f) d.away = held.away;
+        return held = d;
+    }
+
+    Shift step(const Drive& now, const Tuning& t, float dt) {
         dt = clampf(dt, 0.f, 0.1f);
+        const Drive d = steady(now, dt);
         const bool inside = d.live && d.vehicle && d.first;
         const bool outside = d.live && d.vehicle && !d.first && !d.flying && d.away > 0;
         const float forward = d.speed > 0 ? d.speed : 0.f;
@@ -112,6 +138,11 @@ struct Camera {
         const bool out = std::fabs(look) > std::fabs(yaw.at) && look * yaw.at >= 0;
         yaw.step(look, paceOf(out ? t.lookFast : t.lookBack), dt, most);
 
+        // The game's head turns after the car, by a few degrees in a corner. That is taken away, unless the player looks around.
+        const bool rides = inside && t.fixed && !d.bike && !d.busy && !d.looking && std::fabs(d.glance) < 25.f;
+        fixed.step(rides ? 1.f : 0.f, 7.f, dt);
+        if (rides) late.step(d.glance, 20.f, dt);  // evened out a little: an answer that comes a picture late would show
+
         nod.step((inside || (outside && t.nodThird)) && !d.busy ? t.nod * clampf(d.pushing / 9.f, -1.f, 1.f) : 0.f, 6.f, dt);
         level.step(inside && d.bike && !d.busy ? t.horizon : 0.f, 6.f, dt);
 
@@ -122,7 +153,7 @@ struct Camera {
             wasFirst = d.first;
             base.set(d.live ? t.fov : 0.f);
             across.set(seat);
-            yaw.set(0); nod.set(0); level.set(0);
+            yaw.set(0); nod.set(0); level.set(0); fixed.set(0); late.set(0);
             reach = 0;
         }
         if (outside) reach = reach > 0 ? reach + (d.away * kReach - reach) * (1.f - std::exp(-dt / 0.1f)) : d.away * kReach;
@@ -138,7 +169,7 @@ struct Camera {
         Shift s;
         s.side = across.at;
         s.reach = d.first ? 0.f : reach;  // the last known counts while the view swings back
-        s.yaw = yaw.at; s.pitch = nod.at; s.fov = base.at + faster.at + braking.at; s.horizon = level.at;
+        s.yaw = yaw.at - fixed.at * late.at; s.pitch = nod.at; s.fov = base.at + faster.at + braking.at; s.horizon = level.at;
         return s;
     }
 };

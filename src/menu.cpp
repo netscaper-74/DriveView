@@ -171,6 +171,7 @@ static void build() {
         case P_CENTRE:
             addValue(T_SIDE, T_SIDE_H, s.side, -15, 15, 1, s.side ? format(tr(s.side < 0 ? T_TO_LEFT : T_TO_RIGHT), std::abs((int)s.side)) : tr(T_GAME));
             addChoice(T_WHEEL, T_WHEEL_H, s.wheelCentre, {T_NO, T_YES});
+            addChoice(T_FIXED, T_FIXED_H, s.carFixed, {T_NO, T_YES}).row.gap = true;
             break;
         case P_MODS:
             for (int k = 0; k < (int)ARRAYSIZE(kMods); k++) {
